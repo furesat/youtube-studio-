@@ -892,7 +892,9 @@ async function boot(){
   await sql(SCHEMA);
   for (const [mode, stmt] of FTS_TRY){ try { await sql(stmt); FTS = mode; break; } catch(e){} }
   $('#gelenYol').textContent = ROOT + '/gelen';
-  await loadSettings(); await templates();
+  await loadSettings();
+  $('#eKey').value = SET.europeana_key || ''; $('#nKey').value = SET.nara_key || '';
+  await templates();
   log(`Hazır. Arama motoru: ${FTS}. Klasör: ${ROOT}`);
   await refreshStats(); renderSources(); await fillKaynakFilter(); await renderArsivler();
   await scanInbox(true);
@@ -1419,9 +1421,7 @@ function bind(){
   $('#grid').onkeydown = e => { if (e.key === 'Enter'){ const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); } };
   $('#bTopla').onclick = () => harvest(SET.kaynaklar.filter(s => s.acik).map(s => s.id), false);
   $('#bDur').onclick = () => { RUN.stop = true; $('#runInfo').textContent = 'Bu sayfa bitince duracak…'; };
-  $('#eKey').value = SET.europeana_key || '';
   $('#eKeyKaydet').onclick = async () => { SET.europeana_key = $('#eKey').value.trim(); await saveSettings(); toast(SET.europeana_key ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };
-  $('#nKey').value = SET.nara_key || '';
   $('#nKeyKaydet').onclick = async () => { SET.nara_key = $('#nKey').value.trim(); await saveSettings(); toast(SET.nara_key ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };
   $('#tKaynak').onchange = async e => { const id = e.target.dataset.acik; if (!id) return; const s = SET.kaynaklar.find(x => x.id === id); s.acik = e.target.checked; await saveSettings(); };
   $('#tKaynak').onclick = e => { const id = e.target.dataset && e.target.dataset.fresh; if (id) harvest([id], true); };

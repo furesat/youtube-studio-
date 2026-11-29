@@ -10,6 +10,8 @@
 - [x] MCP sunucusu (Python, stdio) ve kurulum notu
 - [x] İlk konu: Plowshare (metin ve sahne planı hazır)
 
+- [x] Europeana (açık lisanslı videolar, tüm diller; ücretsiz API anahtarı gerekir) ve Library of Congress toplayıcıları eklendi. Yanıt biçimleri belgeden yazıldı, gerçek ağda denenmedi
+
 ## Henüz gerçek koşulda denenmedi (Mac'te ilk deneme gerekir)
 - Sahneler sekmesi uçtan uca, parça indirme/kesme, "Claude'a sor" akışı, MCP'nin ChatGPT/Claude Desktop ile bağlanması
 - Mac'te `ffmpeg`/`python3` kurulumu
@@ -19,7 +21,7 @@
 2. Kanal kararı: konuya göre mi dile göre mi; kanal katmanı (proje üstünde "kanal" alanı, kanal bazlı aday listesi)
 3. Konu havuzu: katalogda kanıtlı görüntüsü olan "garip olay" konuları (radyum çılgınlığı, 1939 Dünya Fuarı, Hindenburg, hipnoz deneyleri, Bikini Atolü, Mars görevi hayalleri…)
 4. Ham karelerden sahne seçimi (kare çıkar, incele, saniye öner)
-5. Daha fazla kaynak: Europeana (ücretsiz anahtar), Open Beelden (OAI-PMH), EFG, OSA Archivum, Codex'in bulduğu arşivler
+5. Daha fazla kaynak: Open Beelden (OAI-PMH), EFG, OSA Archivum, Codex'in bulduğu arşivler
 6. Görsel (fotoğraf) arşivi: Commons, Library of Congress, Smithsonian Open Access, Met, Europeana; canlı arama + seçili toplu katman; "tanınabilir kişi" etiketi
 7. FASULYE köprüleri: (a) Fırsat Motoru verisini salt okunur gösterme, (b) seçilen konuları Supabase kanıtı olarak geri yazma, (c) seçilen klipleri `videos/NNN` yapısına aktarma. Hepsi kullanıcı onayı ve repo kurallarıyla (ücretli API yok, anahtar yok)
 8. İnfografik/ara grafik üretimi (Remotion benzeri; lisans koşulları kontrol edilecek)

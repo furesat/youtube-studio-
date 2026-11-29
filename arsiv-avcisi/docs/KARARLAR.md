@@ -8,6 +8,8 @@ Mevcut yapay zekâ/çizim ağırlıklı sistem (Fasulye) yeterince izlenmiyor. B
 ## 2. Hedef ve diller
 Küresel, özellikle Avrupa (Almanya, Norveç, Fransa). Ana ses İngilizce; sonra YouTube çoklu ses izleriyle Almanca/Fransızca/Türkçe vb. Arşivler hangi dilde olursa olsun taranır (Rusça dahil), çünkü ses sonradan yeniden yapılır ve özgün görüntü bu sayede çıkar.
 
+Not (29.11.2026): Almanca, Norveççe ve İsveççe **kanal ses dilleridir**; arşiv taraması dilden bağımsız, her dilde yapılır.
+
 ## 3. Gri alan
 Kullanıcı gri alana girilebileceğini söyledi. Sistem bunu **gizlemez**: her klibin riski (yesil/sari/kirmizi) ve kaynağı kayıtlıdır; her parça için `kaynaklar.csv` ve `kredi.txt` üretilir. Amaç, bir hak sahibi itiraz ettiğinde elde kanıt olması.
 

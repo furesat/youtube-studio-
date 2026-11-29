@@ -91,7 +91,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tmsg{border-left:4px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .tmsg b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
 .tmsg.sen{border-color:#8a8a85}.tmsg.claude{border-color:#d97757}.tmsg.chatgpt{border-color:#10a37f}.tmsg.not{border-color:#c9a227;font-size:14px}
-.tmsg.claude b{color:#d97757}.tmsg.chatgpt b{color:#10a37f}
+.tmsg.gemini{border-color:#4285f4}.tmsg.copilot{border-color:#8957e5}.tmsg.claude b{color:#d97757}.tmsg.chatgpt b{color:#10a37f}.tmsg.gemini b{color:#4285f4}.tmsg.copilot b{color:#8957e5}
 #tLog{max-height:52vh;overflow:auto;padding-right:4px}
 .card h3{margin:0 0 6px;font-size:16px}
 .card p{margin:0 0 10px;color:var(--mute);font-size:14px;max-width:75ch}
@@ -226,8 +226,10 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
     </div>
     <div class="card"><div id="tLog" aria-live="polite"></div><div class="pdurum" id="tSt"></div>
       <textarea id="tMsg" rows="3" style="width:100%;margin-top:10px" placeholder="Konu ya da mesaj yaz… (boş bırakıp sadece cevaplat da diyebilirsin)"></textarea>
-      <div class="row"><button id="tSen" type="button">Sadece gönder</button><button class="main" id="tC" type="button">Claude cevapla</button><button class="main" id="tG" type="button" style="background:#10a37f;border-color:#10a37f">ChatGPT cevapla</button><button id="tIkisi" type="button">İkisi de cevaplasın</button>
-        <label style="align-self:center;font-size:13px;color:var(--mute)">Karşılıklı <select id="tTur"><option>2</option><option selected>4</option><option>6</option></select> mesaj</label><button id="tKars" type="button">Birbirlerine cevap versinler</button><button id="tDur" type="button" hidden>Durdur</button><button id="tOzet" type="button">Özetle: artı/eksi/karar</button></div>
+      <div class="row" id="tKatilan" style="align-items:center"><span style="font-size:13px;color:var(--mute)">Odada:</span>
+        <label><input type="checkbox" data-k="claude" checked> Claude</label><label><input type="checkbox" data-k="chatgpt" checked> ChatGPT</label><label><input type="checkbox" data-k="gemini"> Gemini</label><label><input type="checkbox" data-k="copilot"> Copilot</label></div>
+      <div class="row" id="tDugme"><button id="tSen" type="button">Sadece gönder</button><span id="tKisiDugme" style="display:contents"></span><button id="tHepsi" type="button">Herkes cevaplasın</button>
+        <label style="align-self:center;font-size:13px;color:var(--mute)">Karşılıklı <select id="tTur"><option>2</option><option>4</option><option selected>6</option><option>8</option></select> mesaj</label><button id="tKars" type="button">Birbirlerine cevap versinler</button><button id="tDur" type="button" hidden>Durdur</button><button id="tOzet" type="button">Özetle: artı/eksi/karar</button></div>
     </div>
   </section>
 
@@ -1494,7 +1496,22 @@ async function renderArsivler(){
 
 // ---------- tartışma odası ----------
 const T = {oda:'kanal-fikirleri', mesajlar:[], baglam:'', stop:false, busy:false};
-const T_AD = {sen:'Furkan', claude:'Claude', chatgpt:'ChatGPT', not:'Not'};
+const T_KISI = {claude:{ad:'Claude'}, chatgpt:{ad:'ChatGPT'}, gemini:{ad:'Gemini', bin:'gemini', kur:'npm i -g @google/gemini-cli  ve  gemini (ilk açılışta Google hesabıyla giriş)', cmd:'"$B" -p "$(cat "$F")"'}, copilot:{ad:'Copilot', bin:'copilot', kur:'npm i -g @github/copilot  ve  copilot (ilk açılışta /login)', cmd:'"$B" -p "$(cat "$F")"'}};
+const T_AD = {sen:'Furkan', not:'Not', ...Object.fromEntries(Object.entries(T_KISI).map(([k, v]) => [k, v.ad]))};
+const ansiTemizle = t => String(t || '').replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '');
+async function cliMetin(kim, prompt){
+  const k = T_KISI[kim]; if (!k || !k.bin) throw {code:'x', message:'Tanınmayan katılımcı'};
+  const has = await sh(`command -v ${k.bin} || ls "$HOME/.npm-global/bin/${k.bin}" "$HOME/.local/bin/${k.bin}" 2>/dev/null | head -1`);
+  const bin = has.stdout.trim().split('\n')[0]; if (!bin) throw {code:'x', message:`${k.ad} aracı kurulu değil. Terminal: ${k.kur}`};
+  const id = Date.now() + '_' + Math.random().toString(36).slice(2); const inF = `${TMP}/cli_${id}.txt`;
+  await D.fs.writeFile(inF, prompt + '\n\nIMPORTANT: Answer with the JSON only. Do not run commands, do not use tools, do not read files.', 'utf8');
+  try {
+    const x = await sh(`cd ${shq(TMP)} && B=${shq(bin)} F=${shq(inF)} sh -c ${shq(k.cmd)}`, {timeout:420000});
+    const out = ansiTemizle(x.stdout).trim();
+    if (!out) throw {code:'x', message:`${k.ad} cevap vermedi. ` + ansiTemizle(x.stderr).trim().slice(-220)};
+    try { return parseLooseJSON(out); } catch(e){ return {cevap:out}; }
+  } finally { D.fs.rm(inF, {force:true}).catch(() => {}); }
+}
 const T_BAGLAM_YEDEK = `Proje: gerçek arşiv görüntüsüyle (kamu malı/serbest) kısa hikâye YouTube videoları. Görüntü gerçek arşiv, anlatım yapay zekâ sesi. Birden çok kanal planlanıyor; ana ses İngilizce, ek ses dilleri Almanca, Norveççe, İsveççe (TR, FR olabilir). Arşiv taraması her dilde. Fasulye kanalı ayrı kalır.
 Kanal taslakları: Atom ve Soğuk Savaş; Uzay ve mühendislik; Felaketler ve garip olaylar; Tıp, psikoloji ve garip bilim; Geçmişin hayal ettiği gelecek; Avrupa yerel tarihi (DE/NO/SV).
 Açık soru: kanallar konuya mı dile mi göre ayrılsın (öneri: konuya göre, her kanalda çoklu ses dili). Kaygılar: YouTube tekrar/şablon üretilmiş içerik kuralı kanal düzeyinde, telif/Content ID riski, her kanalın ayrı kimliği olmalı.`;
@@ -1532,16 +1549,15 @@ function tCiz(){
 async function tEkle(kim, metin){ T.mesajlar.push({kim, metin, zaman:nowIso()}); tCiz(); await tKaydet(); }
 function tPrompt(kim, ozet){
   const gecmis = T.mesajlar.slice(-30).map(m => `${T_AD[m.kim] || m.kim}: ${m.metin}`).join('\n\n');
-  const rol = kim === 'claude' ? 'Claude' : 'ChatGPT'; const diger = kim === 'claude' ? 'ChatGPT' : 'Claude';
+  const rol = T_AD[kim] || kim; const diger = tKatilanlar().filter(x => x !== kim).map(x => T_AD[x]).join(' and ') || 'the others';
   if (ozet) return `You are a neutral note-taker for a planning discussion between Furkan, Claude and ChatGPT about YouTube channels and video ideas built from real archive footage.\n\nBackground:\n${T.baglam}\n\nDiscussion:\n${gecmis}\n\nWrite a concise summary IN TURKISH with these parts: 1) Konular ve seçenekler, 2) Her seçenek için artılar ve eksiler (kim ne dedi), 3) Anlaşılan noktalar, 4) Ayrışan görüşler, 5) Önerilen sonraki adım. Plain text, no markdown tables.\nReturn ONLY JSON: {"cevap": "..."}`;
-  return `You are ${rol}, one of three participants (Furkan the owner, ${rol}, ${diger}) in a live planning discussion about YouTube channels and video ideas built from REAL archive footage (public domain / free licenses) with AI voice-over in several languages.\n\nBackground:\n${T.baglam}\n\nDiscussion so far:\n${gecmis || '(empty)'}\n\nWrite your next message IN TURKISH. Rules: be concrete and honest, name real pros AND cons, disagree with ${diger} or Furkan when you think they are wrong and say why, do not flatter, do not repeat points already made, max about 150 words, no markdown headings. If Furkan just asked something, answer him first. If ${diger} spoke last, respond to their specific points. Practical limits you must respect: YouTube repetitive/templated content policy is per channel, copyright/Content ID risks, the owner works alone with these tools.\nReturn ONLY JSON: {"cevap": "..."}`;
+  return `You are ${rol}, a participant in a discussion with Furkan the owner and ${diger} in a live planning discussion about YouTube channels and video ideas built from REAL archive footage (public domain / free licenses) with AI voice-over in several languages.\n\nBackground:\n${T.baglam}\n\nDiscussion so far:\n${gecmis || '(empty)'}\n\nWrite your next message IN TURKISH. Rules: be concrete and honest, name real pros AND cons, disagree with Furkan or ${diger} when you think they are wrong and say why, do not flatter, do not repeat points already made, max about 150 words, no markdown headings. If Furkan just asked something, answer him first. If another participant spoke last, respond to their specific points by name. Practical limits you must respect: YouTube repetitive/templated content policy is per channel, copyright/Content ID risks, the owner works alone with these tools.\nReturn ONLY JSON: {"cevap": "..."}`;
 }
 async function tSor(kim, ozet){
-  const motor = kim === 'chatgpt' ? 'chatgpt' : 'claude';
   $('#tSt').textContent = ozet ? 'Özet hazırlanıyor…' : `${T_AD[kim]} yazıyor…`;
   try {
     const pr = tPrompt(ozet ? 'claude' : kim, ozet);
-    const r = motor === 'chatgpt' ? await codexJson(pr) : await (async () => { if (!SAMPLE) throw {code:'not_granted', message:'Claude izni yok'}; return SAMPLE.json(pr, {modelTier:'default'}); })();
+    const r = (ozet || kim === 'claude') ? await (async () => { if (!SAMPLE) throw {code:'not_granted', message:'Claude izni yok'}; return SAMPLE.json(pr, {modelTier:'default'}); })() : kim === 'chatgpt' ? await codexJson(pr) : await cliMetin(kim, pr);
     const txt = String((r && (r.cevap || r.answer || r.text)) || (typeof r === 'string' ? r : '')).trim();
     if (!txt) throw {code:'invalid_json', message:'boş cevap'};
     await tEkle(ozet ? 'not' : kim, txt); return true;
@@ -1553,19 +1569,20 @@ async function tKos(fn){
   try { await fn(); } finally { T.busy = false; $('#tDur').hidden = true; $('#tSt').textContent = ''; document.querySelectorAll('#v-tartisma .row button').forEach(b => b.disabled = false); }
 }
 async function tKullanici(){ const v = $('#tMsg').value.trim(); if (v){ await tEkle('sen', v); $('#tMsg').value = ''; } }
+function tKatilanlar(){ return [...document.querySelectorAll('#tKatilan input:checked')].map(x => x.dataset.k); }
 function tBind(){
   $('#tOda').onchange = e => tYukle(e.target.value);
   $('#tYeniGo').onclick = async () => { const a = $('#tYeni').value.trim(); if (!a) return; $('#tYeni').value = ''; await tYukle(a); await tKaydet(); await tOdalar(); };
   $('#tBaglamKaydet').onclick = async () => { T.baglam = $('#tBaglam').value; await tKaydet(); toast('Bağlam kaydedildi'); };
   $('#tBaglamYukle').onclick = async () => { const b = await tDepoBaglam(); if (!b){ toast('Depo klasörü bulunamadı (~/youtube-studio-). Yedek bağlam kullanılıyor.'); $('#tBaglam').value = T_BAGLAM_YEDEK; } else $('#tBaglam').value = b; T.baglam = $('#tBaglam').value; await tKaydet(); };
   $('#tSen').onclick = () => tKos(tKullanici);
-  $('#tC').onclick = () => tKos(async () => { await tKullanici(); await tSor('claude'); });
-  $('#tG').onclick = () => tKos(async () => { await tKullanici(); await tSor('chatgpt'); });
-  $('#tIkisi').onclick = () => tKos(async () => { await tKullanici(); await tSor('claude'); if (!T.stop) await tSor('chatgpt'); });
+  $('#tKisiDugme').innerHTML = ''; for (const k of Object.keys(T_KISI)){ const bt = document.createElement('button'); bt.type = 'button'; bt.className = k === 'claude' || k === 'chatgpt' ? 'main' : ''; bt.textContent = T_KISI[k].ad + ' cevapla'; bt.dataset.k = k; $('#tKisiDugme').appendChild(bt); }
+  $('#tKisiDugme').onclick = e => { const k = e.target.dataset && e.target.dataset.k; if (k) tKos(async () => { await tKullanici(); await tSor(k); }); };
+  $('#tHepsi').onclick = () => tKos(async () => { await tKullanici(); for (const k of tKatilanlar()){ if (T.stop) break; await tSor(k); } });
   $('#tKars').onclick = () => tKos(async () => {
-    await tKullanici(); const n = +$('#tTur').value || 4;
-    const son = [...T.mesajlar].reverse().find(m => m.kim === 'claude' || m.kim === 'chatgpt'); let sira = son && son.kim === 'claude' ? 'chatgpt' : 'claude';
-    for (let i = 0; i < n && !T.stop; i++){ const ok = await tSor(sira); if (!ok) break; sira = sira === 'claude' ? 'chatgpt' : 'claude'; }
+    await tKullanici(); const n = +$('#tTur').value || 6; const grup = tKatilanlar(); if (grup.length < 2){ toast('En az iki katılımcı işaretle'); return; }
+    const son = [...T.mesajlar].reverse().find(m => grup.includes(m.kim)); let i = son ? (grup.indexOf(son.kim) + 1) % grup.length : 0;
+    for (let c = 0; c < n && !T.stop; c++){ const ok = await tSor(grup[i]); if (!ok) break; i = (i + 1) % grup.length; }
   });
   $('#tDur').onclick = () => { T.stop = true; $('#tSt').textContent = 'Bu mesajdan sonra duracak…'; };
   $('#tOzet').onclick = () => tKos(async () => { if (T.mesajlar.length < 2){ toast('Önce biraz tartışın'); return; } await tSor('claude', true); });

@@ -31,6 +31,9 @@ NOISE = ["gamevideos", "Fightcade", "yoga", "spirituality", "podcast", "mirrortu
          "social-media-video", "vlogs", "bliptv", "prelinger_mashups", "childrenstelevision"]
 NOISE_SQL = "(k.koleksiyon IS NULL OR NOT (" + " OR ".join("k.koleksiyon LIKE '%%%s%%'" % t for t in NOISE) + "))"
 
+PLAY_SQL = ("(k.uid LIKE 'ia:%' OR k.uid LIKE 'commons:%' OR k.uid LIKE 'nasa:%' OR (k.medya_url LIKE 'http%' AND ("
+            + " OR ".join("lower(k.medya_url) LIKE '%%.%s'" % e for e in ["mp4", "m4v", "mov", "webm", "ogv", "mpg", "mpeg", "avi"]) + ")))")
+
 LIST_COLS = ("k.uid,k.baslik,k.yil,k.kaynak,k.koleksiyon,k.risk,k.sure,k.lisans,k.sayfa_url,"
              "substr(coalesce(k.aciklama,''),1,220) AS aciklama")
 
@@ -119,6 +122,8 @@ def t_search_clips(a):
         args.append(int(a["year_to"]))
     if not a.get("include_noise"):
         where.append(NOISE_SQL)
+    if not a.get("include_unplayable"):
+        where.append(PLAY_SQL)
     w = (" WHERE " + " AND ".join(where)) if where else ""
     total = rows("SELECT COUNT(*) n FROM %s%s" % (frm, w), args)[0]["n"]
     items = rows("SELECT %s FROM %s%s ORDER BY %s LIMIT ? OFFSET ?" % (LIST_COLS, frm, w, order), args + [limit, offset])
@@ -293,7 +298,7 @@ TOOLS = [
      S({"query": {"type": "string"}, "year_from": {"type": "integer"}, "year_to": {"type": "integer"},
         "risk": {"type": "string", "description": "yesil | sari | kirmizi"}, "source": {"type": "string"},
         "collection": {"type": "string", "description": "koleksiyon adında geçen kelime, örn. prelinger"},
-        "include_noise": {"type": "boolean"}, "limit": {"type": "integer", "description": "en çok 60"}, "offset": {"type": "integer"}}),
+        "include_noise": {"type": "boolean"}, "include_unplayable": {"type": "boolean", "description": "varsayılan false: yalnızca indirilip oynatılabilen klipler"}, "limit": {"type": "integer", "description": "en çok 60"}, "offset": {"type": "integer"}}),
      t_search_clips, False),
     ("clip_detail", "Bir klibin tüm bilgisi (lisans, açıklama, medya/sayfa adresi) ve hangi projelerde aday ya da kesilmiş olduğu.", S({"uid": {"type": "string"}}, ["uid"]), t_clip_detail, False),
     ("list_known_archives", "Zaten bilinen arşivler ve koleksiyonlar. Yeni arşiv keşfetmeden önce çağır ve bunları tekrar önerme.", S({"contains": {"type": "string"}}), t_list_known_archives, False),

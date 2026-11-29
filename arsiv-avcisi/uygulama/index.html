@@ -148,6 +148,7 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
       <input id="fProje" placeholder="Proje" value="genel" style="width:130px" title="Aday listesinin proje adı">
       <label><input id="fAday" type="checkbox"> Sadece adaylar</label>
       <label title="Oyun, yoga, podcast, vlog gibi alakasız koleksiyonları da göster"><input id="fGur" type="checkbox"> Gürültü dahil</label>
+      <label title="Açıkken yalnızca videosu indirilip oynatılabilen kayıtlar görünür (Internet Archive, Commons, NASA ve doğrudan video dosyası olanlar). YouTube/Vimeo bağlantıları ve sadece katalog kaydı olanlar gizlenir."><input id="fOyn" type="checkbox" checked> Sadece oynatılabilir</label>
       <button class="main" type="submit">Ara</button>
       <button type="button" id="bCsv" title="Bu aramanın sonuçlarını CSV olarak dışarı aktar">CSV</button>
     </form>
@@ -783,6 +784,7 @@ function ftsQuery(s, mode){
 }
 const NOISE_TOKENS = ['gamevideos','Fightcade','yoga','spirituality','podcast','mirrortube','social-media-video','vlogs','bliptv','prelinger_mashups','childrenstelevision'];
 const NOISE_SQL = '(k.koleksiyon IS NULL OR NOT (' + NOISE_TOKENS.map(t => `k.koleksiyon LIKE '%${t}%'`).join(' OR ') + '))';
+const PLAY_SQL = "(k.uid LIKE 'ia:%' OR k.uid LIKE 'commons:%' OR k.uid LIKE 'nasa:%' OR (k.medya_url LIKE 'http%' AND (lower(k.medya_url) LIKE '%.mp4' OR lower(k.medya_url) LIKE '%.m4v' OR lower(k.medya_url) LIKE '%.mov' OR lower(k.medya_url) LIKE '%.webm' OR lower(k.medya_url) LIKE '%.ogv' OR lower(k.medya_url) LIKE '%.mpg' OR lower(k.medya_url) LIKE '%.mpeg' OR lower(k.medya_url) LIKE '%.avi')))";
 function searchSQL(f, mode){
   const w = []; let from = 'klipler k'; let order = 'k.son_guncelleme DESC'; const pj = sq(f.proje || 'genel');
   const m = f.q && mode !== 'none' ? ftsQuery(f.q, mode) : '';
@@ -794,6 +796,7 @@ function searchSQL(f, mode){
   if (f.y2) w.push(`k.yil<=${parseInt(f.y2, 10) || 9999}`);
   if (f.aday) w.push(`EXISTS(SELECT 1 FROM adaylar a WHERE a.uid=k.uid AND a.proje=${pj})`);
   if (!f.gurultu) w.push(NOISE_SQL);
+  if (f.oyn) w.push(PLAY_SQL);
   if (f.uids && f.uids.length) w.push(`k.uid IN (${f.uids.slice(0, 500).map(sq).join(',')})`);
   const where = w.length ? ' WHERE ' + w.join(' AND ') : '';
   const lim = Math.max(1, Math.min(5000, f.limit | 0 || 48)); const off = Math.max(0, f.offset | 0);
@@ -938,7 +941,7 @@ async function fillKaynakFilter(){
 
 // ---------- arama ----------
 function readForm(){
-  Object.assign(F, {q:$('#q').value.trim(), kaynak:$('#fKaynak').value, risk:$('#fRisk').value, y1:$('#fY1').value, y2:$('#fY2').value, proje:$('#fProje').value.trim() || 'genel', aday:$('#fAday').checked, gurultu:$('#fGur').checked});
+  Object.assign(F, {q:$('#q').value.trim(), kaynak:$('#fKaynak').value, risk:$('#fRisk').value, y1:$('#fY1').value, y2:$('#fY2').value, proje:$('#fProje').value.trim() || 'genel', aday:$('#fAday').checked, gurultu:$('#fGur').checked, oyn:$('#fOyn').checked});
 }
 async function runSearch(){
   REASON.clear(); const s = searchSQL(F, FTS); let n = 0;
@@ -1599,7 +1602,7 @@ function bind(){
   claude.use('sample').then(sm => { if (!sm) return; SAMPLE = sm; $('#ask').hidden = false; $('#sDagit').hidden = false; $('#aGo').onclick = () => askClaude(); $('#aDur').onclick = () => ASKCTL && ASKCTL.abort(); }).catch(() => {});
   sBind();
   $('#fForm').onsubmit = e => { e.preventDefault(); readForm(); F.offset = 0; runSearch(); };
-  ['#fKaynak', '#fRisk', '#fAday', '#fGur'].forEach(s => $(s).onchange = () => { readForm(); F.offset = 0; runSearch(); });
+  ['#fKaynak', '#fRisk', '#fAday', '#fGur', '#fOyn'].forEach(s => $(s).onchange = () => { readForm(); F.offset = 0; runSearch(); });
   $('#bCsv').onclick = () => { readForm(); exportCsv().catch(e => log('CSV: ' + e.message, true)); };
   $('#pager').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; F.offset = Math.max(0, F.offset + (+b.dataset.p) * F.limit); runSearch(); window.scrollTo({top:0}); };
   $('#grid').onclick = e => { const st = e.target.closest('[data-star]'); if (st){ e.stopPropagation(); toggleAday(RESULTS[+st.dataset.star]); return; } const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); };

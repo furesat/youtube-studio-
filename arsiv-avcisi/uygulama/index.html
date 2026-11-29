@@ -130,7 +130,7 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
     <details class="ask" id="ask" hidden>
       <summary>Claude'a sor: konuya göre klip seçtir</summary>
       <textarea id="aKonu" rows="3" placeholder="Örnek: ABD'nin atom bombasıyla kanal kazma planı (Plowshare). 4 dakikalık video; açılış, ana sahneler ve kapanış için klip lazım."></textarea>
-      <div class="row2"><button class="main" id="aGo" type="button">Klipleri seç</button><button id="aDur" type="button" hidden>Durdur</button><label style="font-size:13px;color:var(--mute)"><input id="aKal" type="checkbox"> Daha dikkatli (yavaş)</label><span class="st" id="aSt"></span></div>
+      <div class="row2"><button class="main" id="aGo" type="button">Klipleri seç</button><button id="aDur" type="button" hidden>Durdur</button><label style="font-size:13px;color:var(--mute)"><input id="aKal" type="checkbox"> Daha dikkatli (yavaş)</label><label style="font-size:13px;color:var(--mute)">Motor <select id="aMotor"><option value="claude">Claude</option><option value="chatgpt">ChatGPT (Codex)</option></select></label><span class="st" id="aSt"></span></div>
       <div class="st" style="margin-top:6px">Normal Claude kullanım limitinden yer. Seçilenler aşağıdaki "Proje" adıyla aday listesine eklenir.</div>
     </details>
     <form class="bar" id="fForm">
@@ -831,7 +831,7 @@ async function saveSettings(){ await D.fs.writeFile(`${ROOT}/ayarlar.json`, JSON
 async function loadSettings(){
   let saved = {};
   try { saved = JSON.parse(await D.fs.readFile(`${ROOT}/ayarlar.json`, 'utf8')); } catch(e){}
-  SET = {gecikme_ms:saved.gecikme_ms || 1000, europeana_key:saved.europeana_key || '', nara_key:saved.nara_key || '', kaynaklar:mergeSources(saved.kaynaklar)};
+  SET = {gecikme_ms:saved.gecikme_ms || 1000, europeana_key:saved.europeana_key || '', nara_key:saved.nara_key || '', motor:saved.motor || 'claude', kaynaklar:mergeSources(saved.kaynaklar)};
   await saveSettings();
 }
 
@@ -892,7 +892,7 @@ async function boot(){
   for (const [mode, stmt] of FTS_TRY){ try { await sql(stmt); FTS = mode; break; } catch(e){} }
   $('#gelenYol').textContent = ROOT + '/gelen';
   await loadSettings();
-  $('#eKey').value = SET.europeana_key || ''; $('#nKey').value = SET.nara_key || '';
+  $('#eKey').value = SET.europeana_key || ''; $('#nKey').value = SET.nara_key || ''; $('#aMotor').value = SET.motor || 'claude';
   await templates();
   log(`Hazır. Arama motoru: ${FTS}. Klasör: ${ROOT}`);
   await refreshStats(); renderSources(); await fillKaynakFilter(); await renderArsivler();
@@ -1114,6 +1114,37 @@ async function writeProjectFiles(proje){
 }
 // ---------- Claude'a sor ----------
 let SAMPLE = null, ASKCTL = null;
+function parseLooseJSON(t){
+  t = String(t || '').replace(/```(?:json)?/gi, '').trim();
+  try { return JSON.parse(t); } catch(e){}
+  const a = t.indexOf('['), b = t.lastIndexOf(']'); if (a >= 0 && b > a){ try { return JSON.parse(t.slice(a, b + 1)); } catch(e){} }
+  const c = t.indexOf('{'), d = t.lastIndexOf('}'); if (c >= 0 && d > c){ try { return JSON.parse(t.slice(c, d + 1)); } catch(e){} }
+  throw {code:'invalid_json', message:'cevap JSON değil'};
+}
+async function codexJson(prompt){
+  const has = await sh('command -v codex || ls "$HOME/.npm-global/bin/codex" 2>/dev/null');
+  if (!has.stdout.trim()) throw {code:'x', message:'ChatGPT için Codex aracı kurulu değil. Terminal: npm i -g @openai/codex  sonra: codex login (ChatGPT hesabınla giriş). Sonra tekrar dene.'};
+  const bin = has.stdout.trim().split('\n')[0];
+  const id = Date.now() + '_' + Math.random().toString(36).slice(2);
+  const inF = `${TMP}/cx_${id}.txt`, outF = `${TMP}/cx_${id}.out`;
+  await D.fs.writeFile(inF, prompt + '\n\nIMPORTANT: Answer with the JSON only. No explanations, no markdown, do not run any commands or read any files.', 'utf8');
+  try {
+    const x = await sh(`cd ${shq(TMP)} && ${shq(bin)} exec --skip-git-repo-check --sandbox read-only -o ${shq(outF)} - < ${shq(inF)}`, {timeout:420000});
+    let txt = ''; try { txt = await D.fs.readFile(outF, 'utf8'); } catch(e){}
+    if (!txt.trim()){
+      const err = (x.stderr || x.stdout || '').trim();
+      if (/login|auth|sign in|not logged/i.test(err)) throw {code:'x', message:'Codex giriş istiyor. Terminal: codex login'};
+      throw {code:'x', message:'ChatGPT cevap vermedi. ' + err.slice(-200)};
+    }
+    return parseLooseJSON(txt);
+  } finally { D.fs.rm(inF, {force:true}).catch(() => {}); D.fs.rm(outF, {force:true}).catch(() => {}); }
+}
+async function llmJson(prompt, opts){
+  const m = ($('#aMotor') && $('#aMotor').value) || 'claude';
+  if (m === 'chatgpt') return codexJson(prompt);
+  if (!SAMPLE) throw {code:'not_granted', message:'Claude izni yok'};
+  return SAMPLE.json(prompt, opts);
+}
 const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 function askErr(e){
   const m = {not_granted:'İzin verilmedi. Claude\'un bu uygulamada çalışmasına izin ver.', rate_limited:'Claude limiti doldu ya da çok sık istendi; biraz sonra tekrar dene.', cancelled:'Durduruldu.', invalid_json:'Claude cevabı okunamadı; tekrar dene.', prompt_too_large:'Aday listesi çok büyük; konuyu daraltıp tekrar dene.', session_expired:'Oturum doldu; Claude\'a yeniden giriş yap.'};
@@ -1126,7 +1157,7 @@ async function askClaude(){
   ASKCTL = new AbortController(); $('#aGo').disabled = true; $('#aDur').hidden = false;
   try {
     st('Arama kelimeleri çıkarılıyor…');
-    const qs = await SAMPLE.json(`You help a documentary editor search a local catalog of public-domain and archival film clips (Internet Archive, Wikimedia Commons, NASA). Titles and descriptions are mostly English, some Russian, German, French.\nTopic brief from the editor:\n"""${konu}"""\n\nReturn ONLY a JSON array of 8 to 12 short search queries (each 1-3 words, no operators). Mix: the exact event/project/film names, distinctive people or places, era-typical newsreel or government-film phrasing, and a few synonyms. Example: ["plowshare","project gnome","nuclear excavation","atomic canal"]`, {modelTier:'quick', signal:ASKCTL.signal});
+    const qs = await llmJson(`You help a documentary editor search a local catalog of public-domain and archival film clips (Internet Archive, Wikimedia Commons, NASA). Titles and descriptions are mostly English, some Russian, German, French.\nTopic brief from the editor:\n"""${konu}"""\n\nReturn ONLY a JSON array of 8 to 12 short search queries (each 1-3 words, no operators). Mix: the exact event/project/film names, distinctive people or places, era-typical newsreel or government-film phrasing, and a few synonyms. Example: ["plowshare","project gnome","nuclear excavation","atomic canal"]`, {modelTier:'quick', signal:ASKCTL.signal});
     const queries = (Array.isArray(qs) ? qs : []).map(x => String(x).trim()).filter(Boolean).slice(0, 12);
     if (!queries.length) throw {code:'invalid_json', message:'sorgu yok'};
     st(`Katalogda aranıyor (${queries.length} sorgu)…`);
@@ -1141,7 +1172,7 @@ async function askClaude(){
     const list = [...cand.values()].slice(0, 160);
     const lines = list.map(r => [r.uid, r.yil || '', short(r.koleksiyon, 22), r.risk || '', r.sure || '', short(r.baslik, 80), short(r.aciklama, 170), r.kullanilan ? 'KULLANILDI:' + r.kullanilan : ''].join(' | ')).join('\n');
     st(`${list.length} aday var; Claude en iyilerini seçiyor…`);
-    const pick = await SAMPLE.json(`You are the research editor for a short documentary video. Brief:\n"""${konu}"""\n\nBelow are candidate clips from a catalog, one per line: uid | year | collection | risk (yesil=public domain, sari=conditional, kirmizi=restricted) | duration | title | description | optional usage flag.\nPick the best 10 to 16 clips for this video. Rules:\n- Choose clips that really show the subject; skip unrelated titles (software, cartoons, name collisions).\n- Many entries are copies of the same film: pick one copy and mention that duplicates exist.\n- Prefer yesil over sari when quality is similar; never hide risk.\n- Avoid clips flagged KULLANILDI unless there is no alternative.\n- Give each clip a role: acilis, baglam, ana-sahne, kapanis, ek.\n- "neden" must be one short Turkish sentence (what to use it for, what to check). Do not invent facts about footage you have not seen; if unsure say what to verify.\nReply with ONLY a JSON array, best first: [{"uid":"...","rol":"ana-sahne","puan":1-5,"neden":"..."}]. Use only uids from the list.\n\nCANDIDATES:\n${lines}`, {modelTier:careful ? 'complex' : 'default', signal:ASKCTL.signal});
+    const pick = await llmJson(`You are the research editor for a short documentary video. Brief:\n"""${konu}"""\n\nBelow are candidate clips from a catalog, one per line: uid | year | collection | risk (yesil=public domain, sari=conditional, kirmizi=restricted) | duration | title | description | optional usage flag.\nPick the best 10 to 16 clips for this video. Rules:\n- Choose clips that really show the subject; skip unrelated titles (software, cartoons, name collisions).\n- Many entries are copies of the same film: pick one copy and mention that duplicates exist.\n- Prefer yesil over sari when quality is similar; never hide risk.\n- Avoid clips flagged KULLANILDI unless there is no alternative.\n- Give each clip a role: acilis, baglam, ana-sahne, kapanis, ek.\n- "neden" must be one short Turkish sentence (what to use it for, what to check). Do not invent facts about footage you have not seen; if unsure say what to verify.\nReply with ONLY a JSON array, best first: [{"uid":"...","rol":"ana-sahne","puan":1-5,"neden":"..."}]. Use only uids from the list.\n\nCANDIDATES:\n${lines}`, {modelTier:careful ? 'complex' : 'default', signal:ASKCTL.signal});
     const ok = (Array.isArray(pick) ? pick : []).filter(x => x && cand.has(String(x.uid)));
     if (!ok.length) throw {code:'invalid_json', message:'seçim yok'};
     REASON.clear();
@@ -1223,7 +1254,7 @@ async function sDagit(){
   try {
     const sceneTxt = SC.sahneler.map(s => `${s.id}: ${short(s.metin, 400)}`).join('\n');
     const cand = SCAND.map(a => `${a.uid} | ${a.yil || ''} | ${a.risk || ''} | ${a.sure || ''} | ${short(a.baslik, 80)} | ${short(a.not_, 160)}`).join('\n');
-    const res = await SAMPLE.json(`You assemble a short documentary. For each scene (narration text) choose 1-3 clips from the candidate list that best illustrate it, in playing order. Use only uids from the list. Prefer variety; reuse a clip only when nothing else fits. Do not invent what footage shows; rely on titles and notes. Reply with ONLY a JSON object mapping scene id to an array of uids, e.g. {"s1":["ia:abc"],"s2":[]}.\n\nSCENES:\n${sceneTxt}\n\nCANDIDATES (uid | year | risk | duration | title | note):\n${cand}`, {modelTier:'default'});
+    const res = await llmJson(`You assemble a short documentary. For each scene (narration text) choose 1-3 clips from the candidate list that best illustrate it, in playing order. Use only uids from the list. Prefer variety; reuse a clip only when nothing else fits. Do not invent what footage shows; rely on titles and notes. Reply with ONLY a JSON object mapping scene id to an array of uids, e.g. {"s1":["ia:abc"],"s2":[]}.\n\nSCENES:\n${sceneTxt}\n\nCANDIDATES (uid | year | risk | duration | title | note):\n${cand}`, {modelTier:'default'});
     let n = 0;
     for (const sc of SC.sahneler){ const arr = Array.isArray(res[sc.id]) ? res[sc.id] : []; for (const u of arr){ const a = SCAND.find(x => x.uid === u); if (!a || (sc.klipler || []).some(c => c.uid === u)) continue; (sc.klipler = sc.klipler || []).push({uid:a.uid, baslik:a.baslik, bas:0, bit:8, kredi:clipKredi({uid:a.uid})}); n++; } }
     sRender(); await sSave(true); sSt(`${n} klip sahnelere dağıtıldı. Başlangıç ve bitiş saniyelerini kontrol et (varsayılan 0:00-0:08).`);
@@ -1443,6 +1474,7 @@ async function renderArsivler(){
 // ---------- olaylar ----------
 function bind(){
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v)); });
+  $('#ask').hidden = false; $('#sDagit').hidden = false;
   claude.use('sample').then(sm => { if (!sm) return; SAMPLE = sm; $('#ask').hidden = false; $('#sDagit').hidden = false; $('#aGo').onclick = () => askClaude(); $('#aDur').onclick = () => ASKCTL && ASKCTL.abort(); }).catch(() => {});
   sBind();
   $('#fForm').onsubmit = e => { e.preventDefault(); readForm(); F.offset = 0; runSearch(); };
@@ -1451,6 +1483,7 @@ function bind(){
   $('#pager').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; F.offset = Math.max(0, F.offset + (+b.dataset.p) * F.limit); runSearch(); window.scrollTo({top:0}); };
   $('#grid').onclick = e => { const st = e.target.closest('[data-star]'); if (st){ e.stopPropagation(); toggleAday(RESULTS[+st.dataset.star]); return; } const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); };
   $('#grid').onkeydown = e => { if (e.key === 'Enter'){ const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); } };
+  $('#aMotor').onchange = async () => { SET.motor = $('#aMotor').value; await saveSettings(); };
   $('#bTopla').onclick = () => harvest(SET.kaynaklar.filter(s => s.acik).map(s => s.id), false);
   $('#bDur').onclick = () => { RUN.stop = true; $('#runInfo').textContent = 'Bu sayfa bitince duracak…'; };
   $('#eKeyKaydet').onclick = async () => { SET.europeana_key = $('#eKey').value.trim(); await saveSettings(); toast(SET.europeana_key ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };

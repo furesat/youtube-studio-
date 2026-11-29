@@ -38,3 +38,5 @@
 - Uygulama kodu iki yerde: `uygulama/index.html` ve `uygulama/montaj.py` (index içinde gömülü kopya). Biri değişince diğeri de güncellenmeli.
 
 - Önizleme/indirme çakışması düzeltildi: aynı dosyaya iki ffmpeg yazınca bozuk (çift moov) dosya oluşuyordu. Artık geçici dosyaya yazılıp taşınıyor, aynı iş ikinci kez başlamıyor.
+
+- Plowshare test videosu (v3) uçtan uca çalıştı: ElevenLabs sesi + arşiv kesitleri + grafik kartları. Ayrıntı: `projeler/plowshare/TEST_VIDEO.md`.

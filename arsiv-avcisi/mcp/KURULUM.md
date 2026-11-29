@@ -40,3 +40,6 @@ Bu adres bir şifre gibidir; bilen herkes kataloğu okuyabilir. Adres tünel her
 
 ## Kapatmak
 Sunucu yalnızca istemci açıkken çalışır. Kaldırmak için config satırını sil.
+
+## Tartışma odası araçları (v1.1)
+`list_discussions`, `read_discussion`, `add_discussion_message`: uygulamadaki Tartışma sekmesindeki odaları okur ve mesaj ekler (`~/ArsivAvcisi/tartisma/`). Böylece ChatGPT ve Claude Desktop kendi sohbetlerinde de "tartışmada ne konuştuk" sorusuna cevap verebilir. MCP sunucusu güncellendikten sonra istemciyi (ChatGPT/Claude Desktop) kapatıp açmak ya da MCP'yi kapatıp açmak gerekir.

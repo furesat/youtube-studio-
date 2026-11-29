@@ -19,8 +19,10 @@ import os
 import re
 import sqlite3
 import sys
+import json
+import unicodedata
 
-VERSION = "1.0"
+VERSION = "1.1"
 DB = os.environ.get("ARSIV_DB") or os.path.expanduser("~/ArsivAvcisi/katalog.sqlite")
 WRITE = os.environ.get("ARSIV_YAZMA", "1") != "0"
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -219,6 +221,68 @@ def t_list_cut_parts(a):
         (a.get("project") or "genel",))}
 
 
+TARTISMA_DIR = os.path.join(os.path.dirname(os.path.abspath(DB)), "tartisma")
+
+
+def room_slug(t):
+    t = unicodedata.normalize("NFKD", str(t or "genel"))
+    t = "".join(ch for ch in t if not unicodedata.combining(ch))
+    t = re.sub(r"[^A-Za-z0-9]+", "-", t).strip("-")[:48].lower()
+    return t or "x"
+
+
+def room_path(room):
+    return os.path.join(TARTISMA_DIR, room_slug(room) + ".json")
+
+
+def t_list_discussions(a):
+    out = []
+    if os.path.isdir(TARTISMA_DIR):
+        for n in sorted(os.listdir(TARTISMA_DIR)):
+            if n.endswith(".json"):
+                try:
+                    with open(os.path.join(TARTISMA_DIR, n), encoding="utf-8") as f:
+                        j = json.load(f)
+                    m = j.get("mesajlar") or []
+                    out.append({"room": j.get("oda") or n[:-5], "messages": len(m), "last": (m[-1].get("zaman") if m else None)})
+                except Exception:
+                    pass
+    return {"rooms": out}
+
+
+def t_read_discussion(a):
+    p = room_path(a.get("room"))
+    if not os.path.exists(p):
+        return {"error": "Oda yok. list_discussions ile odalara bak."}
+    with open(p, encoding="utf-8") as f:
+        j = json.load(f)
+    n = max(1, min(200, int(a.get("last_n") or 60)))
+    msgs = [{"who": m.get("kim"), "text": m.get("metin"), "time": m.get("zaman")} for m in (j.get("mesajlar") or [])[-n:]]
+    res = {"room": j.get("oda"), "messages": msgs}
+    if a.get("with_context"):
+        res["context"] = j.get("baglam")
+    return res
+
+
+def t_add_discussion_message(a):
+    who = str(a.get("who") or "").lower()
+    if who not in ("claude", "chatgpt", "gemini", "copilot", "sen", "not"):
+        return {"error": "who: claude | chatgpt | gemini | copilot | sen | not"}
+    text = str(a.get("text") or "").strip()
+    if not text:
+        return {"error": "text boş"}
+    os.makedirs(TARTISMA_DIR, exist_ok=True)
+    p = room_path(a.get("room"))
+    j = {"oda": a.get("room") or "genel", "baglam": "", "mesajlar": []}
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            j = json.load(f)
+    j.setdefault("mesajlar", []).append({"kim": who, "metin": text, "zaman": now()})
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(j, f, ensure_ascii=False, indent=1)
+    return {"ok": True, "messages": len(j["mesajlar"])}
+
+
 def S(props, req=None):
     return {"type": "object", "properties": props, "required": req or []}
 
@@ -238,6 +302,9 @@ TOOLS = [
     ("add_candidate", "Klipleri bir projenin aday listesine ekler (not isteğe bağlı).", S({"project": {"type": "string"}, "uids": {"type": "array", "items": {"type": "string"}}, "uid": {"type": "string"}, "note": {"type": "string"}}, ["project"]), t_add_candidate, True),
     ("remove_candidate", "Bir klibi proje aday listesinden çıkarır.", S({"project": {"type": "string"}, "uid": {"type": "string"}}, ["uid"]), t_remove_candidate, True),
     ("list_candidates", "Bir projenin aday klipleri ve notları.", S({"project": {"type": "string"}}, ["project"]), t_list_candidates, False),
+    ("list_discussions", "Uygulamadaki Tartışma odaları (kanal fikirleri, video kararları): oda adı, mesaj sayısı. Kullanıcı 'tartışmada ne konuştuk' derse önce bunu çağır.", S({}), t_list_discussions, False),
+    ("read_discussion", "Bir tartışma odasının son mesajlarını okur (Furkan, Claude, ChatGPT, Gemini, Copilot). Yeni cevap yazmadan önce oku ve önceki görüşleri hesaba kat.", S({"room": {"type": "string"}, "last_n": {"type": "integer", "description": "en çok 200, varsayılan 60"}, "with_context": {"type": "boolean"}}, ["room"]), t_read_discussion, False),
+    ("add_discussion_message", "Tartışma odasına mesaj ekler (kendi görüşünü yazmak için who=kendi adın: claude | chatgpt | gemini | copilot). Uygulamada canlı görünür. Uzun olmasın, somut olsun.", S({"room": {"type": "string"}, "who": {"type": "string"}, "text": {"type": "string"}}, ["room", "who", "text"]), t_add_discussion_message, True),
     ("list_cut_parts", "Bir projede kesilip indirilmiş parçalar (zaman aralıkları, kaynak, lisans).", S({"project": {"type": "string"}}, ["project"]), t_list_cut_parts, False),
 ]
 TOOL_MAP = {t[0]: t for t in TOOLS if (WRITE or not t[4])}

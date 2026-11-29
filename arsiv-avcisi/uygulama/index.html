@@ -989,6 +989,7 @@ async function loadThumbs(list){
   await Promise.all([worker(), worker(), worker(), worker()]);
 }
 let PV_URL = null;
+const PV_BUSY = new Set(), DL_BUSY = new Set();
 async function previewClip(r){
   const st = $('#pvDurum'), box = $('#detail .big');
   try {
@@ -998,11 +999,17 @@ async function previewClip(r){
     let b = parseTime($('#pBit').value); if (!isFinite(b) || b <= a) b = a + 120; b = Math.min(b, a + 300);
     await D.fs.mkdir(ROOT + '/onbellek/onizleme', {recursive:true});
     const out = `${ROOT}/onbellek/onizleme/${slug(r.uid)}_${Math.round(a)}_${Math.round(b)}.mp4`;
+    if (PV_BUSY.has(out)){ st.textContent = 'Bu önizleme zaten hazırlanıyor, bekle…'; return; }
     let b64 = null; try { b64 = await D.fs.readFile(out, 'base64'); } catch(e){}
     if (!b64){
-      st.textContent = 'Önizleme hazırlanıyor (birkaç saniye, sadece o bölüm iner)…';
-      const x = await sh(`ffmpeg -y -loglevel error -ss ${a} -t ${b - a} -i ${shq(med.url)} -vf "scale=-2:360" -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 64k -movflags +faststart ${shq(out)}`, {timeout:300000});
-      if (x.code !== 0) throw new Error('ffmpeg: ' + ((x.stderr || x.stdout || '').trim().slice(-250) || 'hata'));
+      PV_BUSY.add(out);
+      try {
+        st.textContent = 'Önizleme hazırlanıyor (birkaç saniye, sadece o bölüm iner)…';
+        const part = out.replace(/\.mp4$/, '') + '.part' + Date.now() + '.mp4';
+        const x = await sh(`ffmpeg -y -loglevel error -ss ${a} -t ${b - a} -i ${shq(med.url)} -vf "scale=-2:360" -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 64k -movflags +faststart ${shq(part)}`, {timeout:300000});
+        if (x.code !== 0){ await sh(`rm -f ${shq(part)}`); throw new Error('ffmpeg: ' + ((x.stderr || x.stdout || '').trim().slice(-250) || 'hata')); }
+        const mv = await sh(`mv -f ${shq(part)} ${shq(out)}`); if (mv.code !== 0) throw new Error('dosya taşınamadı: ' + (mv.stderr || '').trim().slice(0, 120));
+      } finally { PV_BUSY.delete(out); }
       b64 = await D.fs.readFile(out, 'base64');
     }
     const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -1088,17 +1095,26 @@ async function downloadRaw(r, openAfter, proje){
   const file = `${dir}/${slug(r.baslik).slice(0, 36)}_${fnv(r.uid)}${ext}`;
   const have = await D.fs.exists(file) ? await fsize(file) : 0;
   if (have && (!med.size || have >= med.size)){ pdurum('Ham dosya zaten var.'); }
+  else if (DL_BUSY.has(file)){ pdurum('Bu dosya zaten iniyor, bekle…'); return null; }
   else {
+    DL_BUSY.add(file);
+    try {
     pdurum(`İndiriliyor: ${med.name}${med.size ? ' (' + (med.size / 1e6).toFixed(0) + ' MB)' : ''}… bekle`); log(`İndirme başladı: ${med.name}`);
     const x = await sh(`curl -fL -C - --retry 3 --retry-delay 5 -A ${shq(UA)} -o ${shq(file)} ${shq(med.url)}`, {timeout:3600000});
     if (x.code !== 0){ pdurum('İndirme başarısız: ' + (x.stderr || '').trim().slice(0, 160)); log('İndirme hatası: ' + (x.stderr || '').trim().slice(0, 200), true); return null; }
     log(`İndirildi: ${file}`);
+    } finally { DL_BUSY.delete(file); }
   }
   pdurum('Ham dosya hazır: ' + file.replace(ROOT, '~/ArsivAvcisi'));
   if (openAfter) D.shell.showItemInFolder(file).catch(() => {});
   return file;
 }
+let CUT_BUSY = false;
 async function cutClip(r){
+  if (CUT_BUSY){ pdurum('Başka bir parça kesiliyor, bitmesini bekle.'); return; }
+  CUT_BUSY = true; try { await cutClip2(r); } finally { CUT_BUSY = false; }
+}
+async function cutClip2(r){
   const t0 = parseTime($('#pBas').value), t1 = parseTime($('#pBit').value);
   if (!isFinite(t0) || !isFinite(t1) || t1 <= t0){ pdurum('Başlangıç ve bitişi doğru yaz (örnek 1:23 ve 1:40; bitiş başlangıçtan büyük olmalı).'); return; }
   if (t1 - t0 > 600){ pdurum('Parça 10 dakikadan uzun olamaz.'); return; }

@@ -36,3 +36,5 @@
 - Aramada anahtar kelime eşleşmesi vardır; klibin içeriğini doğrulamaz.
 - IA "total" alanı imleç modunda kalan sayıyı verir (sayaç düzeltildi, eski satırlarda yanlış görünebilir).
 - Uygulama kodu iki yerde: `uygulama/index.html` ve `uygulama/montaj.py` (index içinde gömülü kopya). Biri değişince diğeri de güncellenmeli.
+
+- Önizleme/indirme çakışması düzeltildi: aynı dosyaya iki ffmpeg yazınca bozuk (çift moov) dosya oluşuyordu. Artık geçici dosyaya yazılıp taşınıyor, aynı iş ikinci kez başlamıyor.

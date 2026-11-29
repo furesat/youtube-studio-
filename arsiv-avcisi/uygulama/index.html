@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arşiv Avcısı</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, calm and exact, for long research sessions
+   IDEA a film archive's vault: cans with labels, a red leader strip marking what matters
+   PICTURE the catalogue itself: a wall of stills, each a labelled can, detail card beside
+   COLOUR white or near-black ground, ink, leader red #d6311f for action, risk green/amber/red
+   TYPE Archivo 800 display + Archivo text
+   LAYOUT laptop: header with tabs, filter row, still grid left, sticky detail right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131313);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#5e5d58,#a5a49e);--line:light-dark(#e3e1db,#2d2d2b);--panel:light-dark(#f5f3ee,#1c1c1b);--red:#d6311f;--redink:light-dark(#b42414,#ff7d69);--g:light-dark(#23773b,#6fd28a);--y:light-dark(#9a6a00,#f1c04f);--r:light-dark(#b52626,#ff8a8a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;min-height:38px}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.main:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;min-height:38px;font-size:15px}
+a{color:var(--redink)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(16px,2vw) 0 max(84px,2vw);-webkit-app-region:drag;app-region:drag}
+header *{-webkit-app-region:no-drag;app-region:no-drag}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;app-region:drag}
+.brand b{font-weight:800;font-size:20px;letter-spacing:-.02em}
+.leader{width:22px;height:14px;background:var(--red);border-radius:2px;position:relative}
+.leader::after{content:"";position:absolute;inset:4px 3px;border-top:2px dotted #fff;border-bottom:2px dotted #fff}
+.stats{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-left:auto}
+.stats span b{color:var(--ink);font-variant-numeric:tabular-nums}
+nav{display:flex;gap:2px;margin-top:8px;overflow-x:auto}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--mute);font-weight:500}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+main{padding:16px max(16px,2vw) 40px}
+.view{display:none}
+.view.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar #q{flex:1 1 260px;font-size:16px}
+.bar .yr{width:84px}
+.bar label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
+.ara{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:1000px){.ara{grid-template-columns:minmax(0,1fr) 360px}}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin-bottom:10px;flex-wrap:wrap}
+.used{background:#ede4d2;color:#6b4a14;border-radius:4px;padding:0 5px;font-size:11px}.why{display:block;margin-top:3px;color:var(--ink);font-size:12px;line-height:1.35}.ask{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;background:var(--panel)}.ask summary{cursor:pointer;font-weight:600}.ask textarea{width:100%;box-sizing:border-box;margin-top:8px}.ask .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.ask .st{font-size:13px;color:var(--mute)}
+.cut{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.cut h3{margin:0 0 8px;font-size:15px}.pdurum{font-size:13px;color:var(--mute);margin-top:6px;min-height:18px}.pl{font-size:12.5px;color:var(--mute);border-top:1px dotted var(--line);padding:4px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.can{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;cursor:pointer;text-align:left;padding:0}
+.can:hover{border-color:var(--mute)}
+.can.sel{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.still{aspect-ratio:4/3;background:var(--panel);display:grid;place-items:center;color:var(--mute);font-size:12px;position:relative}
+.still img{width:100%;height:100%;object-fit:cover;display:block}
+.still .star{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:16px;line-height:1}
+.still .star.on{background:var(--red)}
+.lbl{padding:9px 10px 11px;display:grid;gap:4px}
+.lbl strong{font-weight:500;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lbl small{color:var(--mute);font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.risk{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.risk.yesil{color:var(--g);background:color-mix(in srgb,var(--g) 14%,transparent)}
+.risk.sari{color:var(--y);background:color-mix(in srgb,var(--y) 16%,transparent)}
+.risk.kirmizi{color:var(--r);background:color-mix(in srgb,var(--r) 14%,transparent)}
+.pager{display:flex;gap:8px;justify-content:center;margin-top:16px;align-items:center;color:var(--mute);font-size:13px}
+aside.detail{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px;align-self:start}
+@media(min-width:1000px){aside.detail{position:sticky;top:120px;max-height:calc(100vh - 140px);overflow:auto}}
+aside.detail h2{font-size:19px;line-height:1.25;margin:10px 0 8px;letter-spacing:-.01em}
+aside.detail .big{aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:var(--bg);display:grid;place-items:center;color:var(--mute)}
+aside.detail .big img{width:100%;height:100%;object-fit:cover}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:13px;margin:12px 0}
+dt{color:var(--mute)}
+dd{margin:0;overflow-wrap:anywhere}
+.desc{font-size:13px;color:var(--mute);max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.empty{padding:40px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:12px;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;min-width:90px;margin-top:5px}
+.prog i{display:block;height:100%;background:var(--red)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel);margin-bottom:16px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0 0 10px;color:var(--mute);font-size:14px;max-width:75ch}
+.form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 130px auto;gap:8px}
+@media(max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
+code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+.log{font:12px/1.6 ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.log .e{color:var(--r)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:20;max-width:90vw}
+.gate{max-width:560px;margin:12vh auto;padding:28px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.gate h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;margin:14px 0 10px}
+.gate p{color:var(--mute)}
+.tools{font-size:13px;color:var(--mute);margin-top:6px}
+.tools b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="gate" class="gate">
+  <div class="brand"><span class="leader"></span><b>Arşiv Avcısı</b></div>
+  <h1>Telifsiz arşiv videolarını tek katalogda topla</h1>
+  <p id="gateMsg">Yükleniyor…</p>
+  <div class="row"><button id="gateBtn" class="main" hidden>Başlat</button></div>
+</div>
+
+<div id="app" hidden>
+<header>
+  <div class="top">
+    <div class="brand"><span class="leader"></span><b>Arşiv Avcısı</b></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-v="ara" aria-selected="true">Ara</button>
+    <button role="tab" data-v="sahne" aria-selected="false">Sahneler</button>
+    <button role="tab" data-v="kaynak" aria-selected="false">Kaynaklar</button>
+    <button role="tab" data-v="gelen" aria-selected="false">Gelen kutusu</button>
+    <button role="tab" data-v="kayit" aria-selected="false">Kayıt</button>
+  </nav>
+</header>
+<main>
+  <section class="view on" id="v-ara">
+    <details class="ask" id="ask" hidden>
+      <summary>Claude'a sor: konuya göre klip seçtir</summary>
+      <textarea id="aKonu" rows="3" placeholder="Örnek: ABD'nin atom bombasıyla kanal kazma planı (Plowshare). 4 dakikalık video; açılış, ana sahneler ve kapanış için klip lazım."></textarea>
+      <div class="row2"><button class="main" id="aGo" type="button">Klipleri seç</button><button id="aDur" type="button" hidden>Durdur</button><label style="font-size:13px;color:var(--mute)"><input id="aKal" type="checkbox"> Daha dikkatli (yavaş)</label><span class="st" id="aSt"></span></div>
+      <div class="st" style="margin-top:6px">Normal Claude kullanım limitinden yer. Seçilenler aşağıdaki "Proje" adıyla aday listesine eklenir.</div>
+    </details>
+    <form class="bar" id="fForm">
+      <input id="q" type="search" placeholder="Ara: zeppelin, tirpitz, berlin wall, кинохроника…" autocomplete="off">
+      <select id="fKaynak"><option value="">Tüm kaynaklar</option></select>
+      <select id="fRisk"><option value="">Tüm riskler</option><option value="yesil">Yeşil</option><option value="sari">Sarı</option><option value="kirmizi">Kırmızı</option></select>
+      <input id="fY1" class="yr" type="number" placeholder="Yıl ≥" min="1880" max="2100">
+      <input id="fY2" class="yr" type="number" placeholder="Yıl ≤" min="1880" max="2100">
+      <input id="fProje" placeholder="Proje" value="genel" style="width:130px" title="Aday listesinin proje adı">
+      <label><input id="fAday" type="checkbox"> Sadece adaylar</label>
+      <label title="Oyun, yoga, podcast, vlog gibi alakasız koleksiyonları da göster"><input id="fGur" type="checkbox"> Gürültü dahil</label>
+      <button class="main" type="submit">Ara</button>
+      <button type="button" id="bCsv" title="Bu aramanın sonuçlarını CSV olarak dışarı aktar">CSV</button>
+    </form>
+    <div class="ara">
+      <div>
+        <div class="meta"><span id="meta"></span><span id="ftsMode"></span></div>
+        <div class="grid" id="grid"></div>
+        <div class="pager" id="pager"></div>
+      </div>
+      <aside class="detail" id="detail"><div class="empty" style="border:0">Bir klip seç; ayrıntılar burada görünür.</div></aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-kaynak">
+    <div class="card">
+      <h3>Katalog toplama</h3>
+      <p>Seçili kaynakların tüm video listesini çeker; video indirmez. Kaldığı yerden devam eder. Claude limitinden yemez.</p>
+      <div class="row"><button class="main" id="bTopla">Seçilileri topla</button><button id="bDur" disabled>Durdur</button><span id="runInfo" style="align-self:center;color:var(--mute);font-size:14px"></span></div>
+    </div>
+    <div class="scroll"><table id="tKaynak"><thead><tr><th></th><th>Kaynak</th><th>Sorgu</th><th>Varsayılan risk</th><th>Durum</th><th class="n">Alınan</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="card" style="margin-top:18px">
+      <h3>Yeni Internet Archive kaynağı ekle</h3>
+      <p>Codex'in bulduğu bir koleksiyonu buraya ekle. Sorgu örneği: <code>collection:prelinger AND mediatype:movies</code></p>
+      <form class="form" id="fYeni">
+        <input id="yAd" placeholder="Ad" required>
+        <input id="ySorgu" placeholder="Sorgu" required>
+        <select id="yRisk"><option value="yesil">Yeşil</option><option value="sari" selected>Sarı</option><option value="kirmizi">Kırmızı</option></select>
+        <button type="submit">Ekle</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-gelen">
+    <div class="card">
+      <h3>Codex gelen kutusu</h3>
+      <p>Codex'in ürettiği <code>arsiv_*.csv</code> ve <code>klip_*.csv</code> dosyalarını bu klasöre koy: <code id="gelenYol"></code>. Uygulama her açılışta tarar; işlenenler <code>islenen/</code>, hatalılar <code>hatali/</code> klasörüne taşınır. Codex'e verilecek talimat ve örnek dosyalar <code>sablonlar/</code> klasöründe.</p>
+      <div class="row"><button class="main" id="bTara">Şimdi tara</button><button id="bGelenAc">Gelen klasörünü aç</button><button id="bSablonAc">Şablonları aç</button></div>
+      <div id="taraSonuc" class="tools"></div>
+    </div>
+    <h3 style="margin:6px 0 10px">Keşfedilen arşivler</h3>
+    <div class="scroll"><table id="tArsiv"><thead><tr><th>Arşiv</th><th>Ülke / dil</th><th>İçerik</th><th>Risk</th><th>Erişim</th><th>Not</th><th>Durum</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-sahne">
+    <div class="bar">
+      <input id="sProje" placeholder="Proje" value="plowshare" style="width:150px" title="Aday listesindeki proje adıyla aynı olsun">
+      <button id="sYukle" type="button">Yükle</button>
+      <button id="sKaydet" type="button">Kaydet</button>
+      <button id="sMetinAc" type="button">Metinden sahne oluştur</button>
+      <button id="sDagit" type="button" hidden>Adayları sahnelere dağıt (Claude)</button>
+      <label><input id="sHizli" type="checkbox" checked> Hızlı önizleme (720p)</label>
+      <button class="main" id="sKurgu" type="button">İlk kurguyu üret</button>
+      <button id="sAc" type="button">Klasörü aç</button>
+    </div>
+    <div class="st" id="sSt" style="margin:-4px 0 10px;color:var(--mute);font-size:13px;min-height:18px"></div>
+    <div id="sImport" class="card" hidden>
+      <h3>Anlatım metnini yapıştır</h3>
+      <p class="st" style="color:var(--mute);font-size:13px">Her sahne arasında boş satır bırak. Her blok bir sahne olur ("1. Kanca (0:00)" gibi başlık satırları atılır).</p>
+      <textarea id="sMetin" rows="10" style="width:100%;box-sizing:border-box"></textarea>
+      <div class="row"><button class="main" id="sMetinTamam" type="button">Sahneleri oluştur</button></div>
+    </div>
+    <div id="sList"></div>
+    <div class="card"><h3>Ses dosyaları</h3><p style="font-size:13px;color:var(--mute)">Her sahnenin sesini <code>~/ArsivAvcisi/projeler/&lt;proje&gt;/ses/&lt;sahne-kodu&gt;.mp3</code> adıyla koy (örnek <code>s1.mp3</code>). Ses varsa sahne süresi sesten alınır, yoksa metinden tahmin edilir. İsteğe bağlı fon müziği için sahneler.json içinde "muzik" alanı kullanılır.</p></div>
+  </section>
+
+  <section class="view" id="v-kayit">
+    <div class="card"><h3>Sistem</h3><div id="sys" class="tools"></div></div>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+</div>
+
+<script type="text/plain" id="montajPy">#!/usr/bin/env python3
+"""Arşiv Avcısı: sahne listesinden ilk kurgu üretir (Python 3 + ffmpeg, başka kurulum yok).
+
+Kullanım:
+    python3 montaj.py <proje_klasoru> [--hizli] [--altyazi yak|srt|yok]
+
+<proje_klasoru>/sahneler.json okunur. Çıktılar <proje_klasoru>/cikti/ içine yazılır:
+    ilk_kurgu.mp4, altyazi.srt, kredi.txt, rapor.md
+
+sahneler.json örneği:
+{
+  "proje": "plowshare", "baslik": "Plowshare", "fps": 30, "cozunurluk": [1920, 1080],
+  "dolgu": "bulanik",                       # 4:3 filmlerde yanlar: bulanik | siyah
+  "muzik": "muzik/fon.mp3",                 # isteğe bağlı, kısık çalınır
+  "sahneler": [
+    {"id": "s1", "metin": "Cümle. Cümle.", "ses": "ses/s1.mp3",   # ses isteğe bağlı
+     "sure_sn": 8,                                                  # ses yoksa süre (yoksa metinden tahmin)
+     "klipler": [
+        {"dosya": "parcalar/001_x.mp4", "kredi": "Plowshare (1961), Internet Archive"},
+        {"ham": "ham/film.mp4", "bas": 12.0, "bit": 20.5, "kredi": "..."},
+        {"resim": "gorseller/a.jpg", "sure": 5}                     # fotoğraf: yavaş zoom
+     ]}
+  ]
+}
+"""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+W, H, FPS = 1920, 1080, 30
+IMG_EXT = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def run(cmd, check=True):
+    p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if check and p.returncode != 0:
+        raise RuntimeError("ffmpeg hatası: %s\n%s" % (" ".join(cmd[:6]) + " …", p.stderr[-1200:]))
+    return p
+
+
+def probe_dur(path):
+    p = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], check=False)
+    try:
+        return float(p.stdout.strip())
+    except Exception:
+        return 0.0
+
+
+def has_filter(name):
+    p = run(["ffmpeg", "-hide_banner", "-filters"], check=False)
+    return re.search(r"\b%s\b" % re.escape(name), p.stdout) is not None
+
+
+def est_dur(metin):
+    words = len(re.findall(r"\w+", metin or ""))
+    return max(3.0, words / 2.6)
+
+
+def vf_fit(dolgu):
+    """Her klibi W×H, FPS, yuv420p yapar. 4:3 filmde yanlar bulanık dolgu ya da siyah."""
+    if dolgu == "siyah":
+        return ("[0:v]scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black,"
+                "setsar=1,fps=%d,format=yuv420p[v]" % (W, H, W, H, FPS))
+    return ("[0:v]split=2[a][b];[a]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=30:5,eq=brightness=-0.12[bg];"
+            "[b]scale=%d:%d:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=%d,format=yuv420p[v]"
+            % (W, H, W, H, W, H, FPS))
+
+
+ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-an"]
+
+
+def norm_clip(c, base, out, dolgu, warns):
+    """Bir klibi standart biçime çevirip out'a yazar; süresini döndürür."""
+    if c.get("resim"):
+        src = os.path.join(base, c["resim"])
+        d = float(c.get("sure") or 5)
+        z = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+             "zoompan=z='min(zoom+0.0008,1.15)':d=%d:s=%dx%d:fps=%d,setsar=1,format=yuv420p[v]"
+             % (W * 2, H * 2, W * 2, H * 2, int(d * FPS), W, H, FPS))
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-i", src, "-filter_complex", z,
+             "-map", "[v]", "-t", str(d)] + ENC + [out])
+        return d
+    start, end = c.get("bas"), c.get("bit")
+    if c.get("ham"):
+        src = os.path.join(base, c["ham"])
+    else:
+        src = os.path.join(base, c["dosya"])
+    if not os.path.exists(src):
+        raise FileNotFoundError("klip dosyası yok: %s" % src)
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    if start is not None:
+        cmd += ["-ss", "%.3f" % float(start)]
+    cmd += ["-i", src]
+    if start is not None and end is not None:
+        cmd += ["-t", "%.3f" % (float(end) - float(start))]
+    elif end is not None:
+        cmd += ["-t", "%.3f" % float(end)]
+    cmd += ["-filter_complex", vf_fit(dolgu), "-map", "[v]"] + ENC + [out]
+    run(cmd)
+    d = probe_dur(out)
+    if d < 0.2:
+        warns.append("Çok kısa/boş klip: %s (bas=%s bit=%s)" % (os.path.basename(src), start, end))
+    return d
+
+
+def build_scene(sc, base, tmp, dolgu, warns, idx):
+    """Bir sahneyi görüntü+ses olarak sc_N.mp4 yapar; (dosya, süre) döndürür."""
+    ses = os.path.join(base, sc["ses"]) if sc.get("ses") else None
+    if ses and not os.path.exists(ses):
+        warns.append("%s: ses dosyası yok (%s); metin süresinden tahmin edildi." % (sc.get("id"), sc["ses"]))
+        ses = None
+    if ses:
+        d = probe_dur(ses) + 0.35
+    elif sc.get("sure_sn"):
+        d = float(sc["sure_sn"])
+    elif sc.get("metin"):
+        d = est_dur(sc["metin"])
+    else:
+        d = 4.0
+    clips = sc.get("klipler") or []
+    norm, total = [], 0.0
+    for i, c in enumerate(clips):
+        out = os.path.join(tmp, "n_%d_%d.mp4" % (idx, i))
+        try:
+            cd = norm_clip(c, base, out, dolgu, warns)
+        except Exception as e:
+            warns.append("%s: klip atlandı (%s)" % (sc.get("id"), str(e).splitlines()[0]))
+            continue
+        norm.append((out, cd, c))
+        total += cd
+    if not norm:
+        warns.append("%s: hiç klip yok; siyah ekran kondu." % sc.get("id"))
+        blk = os.path.join(tmp, "blk_%d.mp4" % idx)
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=%dx%d:r=%d" % (W, H, FPS),
+             "-t", "%.3f" % d] + ENC + [blk])
+        norm, total = [(blk, d, {})], d
+    # süreyi sese uydur: klipler fazlaysa kırp, azsa hafif yavaşlat, yine azsa başa dön (uyarıyla)
+    seq = list(norm)
+    if total < d:
+        factor = min(d / total, 1.25)
+        if factor > 1.01:
+            slowed = []
+            for j, (p, cd, c) in enumerate(seq):
+                o = os.path.join(tmp, "s_%d_%d.mp4" % (idx, j))
+                run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", p, "-filter:v", "setpts=%.4f*PTS" % factor] + ENC + [o])
+                slowed.append((o, cd * factor, c))
+            seq, total = slowed, total * factor
+    lst = os.path.join(tmp, "l_%d.txt" % idx)
+    acc, parts = 0.0, []
+    loops = 0
+    while acc < d - 0.01:
+        for (p, cd, c) in seq:
+            parts.append(p)
+            acc += cd
+            if acc >= d - 0.01:
+                break
+        loops += 1
+        if loops > 6:
+            break
+    if total < d - 0.5:
+        warns.append("%s: klipler %.1f sn eksik kaldı; görüntü tekrar edildi. Daha çok klip ekle." % (sc.get("id"), d - total))
+    with open(lst, "w") as f:
+        for p in parts:
+            f.write("file '%s'\n" % p.replace("'", "'\\''"))
+    vid = os.path.join(tmp, "v_%d.mp4" % idx)
+    run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-t", "%.3f" % d, "-c", "copy", vid])
+    out = os.path.join(tmp, "sc_%d.mp4" % idx)
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", vid]
+    if ses:
+        cmd += ["-i", ses, "-filter_complex", "[1:a]aresample=48000,aformat=channel_layouts=stereo,apad[a]", "-map", "0:v", "-map", "[a]"]
+    else:
+        cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a"]
+    cmd += ["-t", "%.3f" % d, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", out]
+    run(cmd)
+    return out, d
+
+
+def ts(t, ass=False):
+    t = max(0.0, t)
+    h, m, s = int(t // 3600), int(t % 3600 // 60), t % 60
+    if ass:
+        return "%d:%02d:%05.2f" % (h, m, s)
+    return ("%02d:%02d:%06.3f" % (h, m, s)).replace(".", ",")
+
+
+def split_sentences(txt):
+    parts = re.split(r"(?<=[.!?…])\s+", (txt or "").strip())
+    out = []
+    for p in parts:
+        p = p.strip()
+        if not p:
+            continue
+        while len(p) > 90:  # çok uzun cümleyi virgülden böl
+            cut = p.rfind(",", 30, 90)
+            if cut < 0:
+                cut = p.rfind(" ", 30, 90)
+            if cut < 0:
+                break
+            out.append(p[:cut + 1].strip())
+            p = p[cut + 1:].strip()
+        out.append(p)
+    return out
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    flags = sys.argv[1:]
+    if not args:
+        print(__doc__)
+        sys.exit(2)
+    base = os.path.abspath(args[0])
+    global W, H, FPS
+    cfg = json.load(open(os.path.join(base, "sahneler.json"), encoding="utf-8"))
+    W, H = (cfg.get("cozunurluk") or [1920, 1080])
+    FPS = int(cfg.get("fps") or 30)
+    if "--hizli" in flags:
+        W, H = 1280, 720
+    altyazi = "yak"
+    if "--altyazi" in flags:
+        altyazi = flags[flags.index("--altyazi") + 1]
+    if altyazi == "yak" and not has_filter("subtitles"):
+        altyazi = "srt"
+    dolgu = cfg.get("dolgu") or "bulanik"
+    outdir = os.path.join(base, "cikti")
+    os.makedirs(outdir, exist_ok=True)
+    warns, scenes = [], []
+    tmp = tempfile.mkdtemp(prefix="montaj_")
+    try:
+        t0 = 0.0
+        srt, ass_events, credits = [], [], []
+        for i, sc in enumerate(cfg["sahneler"]):
+            print("Sahne %s (%d/%d)…" % (sc.get("id", i + 1), i + 1, len(cfg["sahneler"])), flush=True)
+            f, d = build_scene(sc, base, tmp, dolgu, warns, i)
+            scenes.append(f)
+            sents = split_sentences(sc.get("metin"))
+            if sents:
+                tot = sum(len(s) for s in sents) or 1
+                avail = max(d - 0.35, 1.0)
+                cur = t0 + 0.1
+                for s in sents:
+                    span = avail * len(s) / tot
+                    srt.append((cur, cur + span - 0.05, s))
+                    cur += span
+            kr = [c.get("kredi") for c in (sc.get("klipler") or []) if c.get("kredi")]
+            if kr:
+                ass_events.append((t0 + 0.3, min(t0 + 3.8, t0 + d), kr[0]))
+                for k in kr:
+                    if k not in credits:
+                        credits.append(k)
+            t0 += d
+        # birleştir
+        lst = os.path.join(tmp, "all.txt")
+        with open(lst, "w") as fh:
+            for p in scenes:
+                fh.write("file '%s'\n" % p.replace("'", "'\\''"))
+        joined = os.path.join(tmp, "joined.mp4")
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
+        # altyazı dosyaları
+        with open(os.path.join(outdir, "altyazi.srt"), "w", encoding="utf-8") as f:
+            for n, (a, b, s) in enumerate(srt, 1):
+                f.write("%d\n%s --> %s\n%s\n\n" % (n, ts(a), ts(b), s))
+        final = os.path.join(outdir, "ilk_kurgu.mp4")
+        music = os.path.join(base, cfg["muzik"]) if cfg.get("muzik") else None
+        if music and not os.path.exists(music):
+            warns.append("Müzik dosyası yok: %s" % cfg["muzik"])
+            music = None
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", joined]
+        vf = []
+        if altyazi == "yak":
+            ass = os.path.join(tmp, "k.ass")
+            with open(ass, "w", encoding="utf-8") as f:
+                f.write("[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n"
+                        "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
+                        "Style: Alt,Arial,%d,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,3,1,2,120,120,60,1\n"
+                        "Style: Kredi,Arial,%d,&H00E0E0E0,&H000000FF,&H00000000,&H64000000,0,1,0,0,100,100,0,0,1,2,0,1,50,50,40,1\n\n"
+                        "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n"
+                        % (W, H, int(H * 0.05), int(H * 0.028)))
+                for a, b, s in srt:
+                    f.write("Dialogue: 0,%s,%s,Alt,,0,0,0,,%s\n" % (ts(a, True), ts(b, True), s.replace("\n", " ")))
+                for a, b, s in ass_events:
+                    f.write("Dialogue: 1,%s,%s,Kredi,,0,0,0,,Kaynak: %s\n" % (ts(a, True), ts(b, True), s.replace("\n", " ")))
+            vf = ["-vf", "ass='%s'" % ass.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")]
+        if music:
+            cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
+                    "[1:a]volume=0.10[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]", "-map", "0:v", "-map", "[a]"]
+        else:
+            cmd += ["-map", "0:v", "-map", "0:a"]
+        cmd += vf + ["-c:v", "libx264", "-preset", "veryfast" if "--hizli" in flags else "medium", "-crf", "20" if "--hizli" not in flags else "26",
+                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", final]
+        run(cmd)
+        with open(os.path.join(outdir, "kredi.txt"), "w", encoding="utf-8") as f:
+            f.write("Archival footage sources:\n" + "\n".join("• " + c for c in credits) + "\n")
+        with open(os.path.join(outdir, "rapor.md"), "w", encoding="utf-8") as f:
+            f.write("# İlk kurgu raporu\n\n- Süre: %.1f sn\n- Sahne: %d\n- Çözünürlük: %dx%d\n- Altyazı: %s\n\n## Uyarılar\n%s\n"
+                    % (t0, len(scenes), W, H, altyazi, "\n".join("- " + w for w in warns) or "- Yok"))
+        print("TAMAM: %s (%.1f sn, %d uyarı)" % (final, t0, len(warns)))
+        for w in warns:
+            print("UYARI:", w)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        print("HATA:", e, file=sys.stderr)
+        sys.exit(1)
+</script>
+<script type="module">
+{
+// PURE-START
+const UA = 'ArsivAvcisi/1.0 (personal documentary research tool; macOS; curl)';
+const COLS = ['uid','kaynak','kaynak_id','koleksiyon','baslik','aciklama','tarih','yil','dil','ulke','sure','sure_sn','lisans','lisans_url','risk','yazar','konular','sayfa_url','kucuk_resim','medya_url','indirme_sayisi','ekleyen','notlar'];
+const ARSIV_COLS = ['arsiv_adi','url','ulke','dil','icerik_turu','donem','tahmini_video_sayisi','lisans_durumu','risk','erisim_yontemi','toplu_liste_url','notlar','bulma_tarihi'];
+const KLIP_COLS = ['kaynak','baslik','sayfa_url','medya_url','kucuk_resim','tarih','yil','ulke','dil','sure','lisans','lisans_url','risk','aciklama','konular','notlar'];
+const DEFAULT_SOURCES = [
+  {id:'ia-universal', tur:'ia', ad:'Universal Newsreels (1929–67)', q:'collection:universal_newsreels', risk:'yesil', acik:true},
+  {id:'ia-fedflix', tur:'ia', ad:'FedFlix: ABD devlet filmleri', q:'collection:FedFlix AND mediatype:movies', risk:'yesil', acik:true},
+  {id:'ia-prelinger', tur:'ia', ad:'Prelinger Archives', q:'collection:prelinger AND mediatype:movies', risk:'sari', acik:true},
+  {id:'ia-nasa', tur:'ia', ad:'NASA koleksiyonu (Internet Archive)', q:'collection:nasa AND mediatype:movies', risk:'yesil', acik:false},
+  {id:'ia-soviet', tur:'ia', ad:'Sovyet ve Rus arşiv videoları (IA)', q:'mediatype:movies AND (subject:soviet OR subject:ussr OR subject:"soviet union" OR language:rus OR language:russian) AND year:[1890 TO 1991]', risk:'sari', acik:false},
+  {id:'ia-pd-genel', tur:'ia', ad:'IA: kamu malı etiketli tüm videolar', q:'mediatype:movies AND licenseurl:*publicdomain*', risk:'sari', acik:false},
+  {id:'commons', tur:'commons', ad:'Wikimedia Commons videoları', terimler:['newsreel','archival footage','documentary film','silent film','1910s','1920s','1930s','1940s','1950s','1960s','Wochenschau','actualités','кинохроника','Soviet','NASA'], acik:true},
+  {id:'nasa', tur:'nasa', ad:'NASA Image and Video Library', acik:true}
+];
+const arr = v => v == null ? [] : Array.isArray(v) ? v : [v];
+const first = v => { const a = arr(v); return a.length ? a[0] : ''; };
+function clean(s){
+  return String(s == null ? '' : s).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,' ')
+    .replace(/&nbsp;/g,' ').replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')
+    .replace(/\s+/g,' ').trim();
+}
+const clip = (s, n) => { s = s || ''; return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+function toYear(v){ const m = String(v == null ? '' : v).match(/(1[89]\d\d|20\d\d)/); return m ? +m[1] : null; }
+function runtimeSec(v){
+  if (!v) return null; v = String(v).trim(); let m;
+  if ((m = v.match(/^(\d+):(\d{1,2}):(\d{1,2})/))) return +m[1]*3600 + +m[2]*60 + +m[3];
+  if ((m = v.match(/^(\d+):(\d{1,2})$/))) return +m[1]*60 + +m[2];
+  if ((m = v.match(/(\d+(?:\.\d+)?)\s*(min|dk|minutes?|mins)\b/i))) return Math.round(+m[1]*60);
+  if ((m = v.match(/^(\d+(?:\.\d+)?)\s*(s|sec|secs|seconds?|sn)?$/i))) return Math.round(+m[1]);
+  return null;
+}
+function fnv(s){ let h = 0x811c9dc5; s = String(s); for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+function sq(v){
+  if (v == null || v === '') return 'NULL';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : 'NULL';
+  return "'" + String(v).replace(/'/g, "''") + "'";
+}
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function licName(u){
+  u = u || '';
+  if (/publicdomain\/zero/i.test(u)) return 'CC0';
+  if (/publicdomain\/mark/i.test(u)) return 'Kamu malı işareti';
+  if (/publicdomain/i.test(u)) return 'Kamu malı';
+  const m = u.match(/licenses\/([a-z-]+)\/([\d.]+)/i);
+  if (m) return 'CC ' + m[1].toUpperCase() + ' ' + m[2];
+  return u;
+}
+function iaRisk(lic, cols, src){
+  const c = cols.map(x => String(x).toLowerCase());
+  if (c.some(x => x === 'universal_newsreels' || x === 'fedflix' || x === 'nasa')) return 'yesil';
+  if (/creativecommons\.org\/licenses/i.test(lic || '')) return 'sari';
+  if (/publicdomain/i.test(lic || '')) return src.risk === 'yesil' ? 'yesil' : 'sari';
+  return src.risk || 'kirmizi';
+}
+function iaRow(it, src){
+  const id = String(it.identifier); const lic = String(first(it.licenseurl) || ''); const cols = arr(it.collection).map(String);
+  const rt = String(first(it.runtime) || '');
+  return {uid:'ia:'+id, kaynak:'Internet Archive', kaynak_id:id, koleksiyon:cols.join(', '),
+    baslik:clean(first(it.title)) || id, aciklama:clip(clean(arr(it.description).join(' ')), 2000),
+    tarih:String(first(it.date) || ''), yil:toYear(first(it.year) || first(it.date)), dil:arr(it.language).join(', '),
+    sure:rt, sure_sn:runtimeSec(rt), lisans:lic ? licName(lic) : (src.risk === 'yesil' ? 'Kamu malı (koleksiyon)' : ''),
+    lisans_url:lic, risk:iaRisk(lic, cols, src), yazar:clip(arr(it.creator).join(', '), 300), konular:clip(arr(it.subject).join(', '), 600),
+    sayfa_url:'https://archive.org/details/' + encodeURIComponent(id), kucuk_resim:'https://archive.org/services/img/' + encodeURIComponent(id),
+    medya_url:'', indirme_sayisi:Number(it.downloads) || null};
+}
+function commonsRisk(lic, cats){
+  const l = String(lic || '').toLowerCase(); const c = String(cats || '').toLowerCase();
+  if (/pd[ -_]?rusempire/.test(c)) return 'yesil';
+  if (/pd[ -_]?(russia|ussr|soviet|ru\b|ukraine|belarus)/.test(c) || /russia|ussr|soviet/.test(l)) return 'sari';
+  if (/public domain|^pd|cc0|cc-zero|cc zero/.test(l)) return 'yesil';
+  if (/cc[ -]by/.test(l)) return 'sari';
+  return 'kirmizi';
+}
+function commonsRow(p){
+  const ii = (p.imageinfo || [])[0] || {}; const em = ii.extmetadata || {};
+  const v = k => clean(em[k] && em[k].value);
+  const lic = v('LicenseShortName') || v('UsageTerms'); const cats = v('Categories').split('|').join(', ');
+  return {uid:'commons:' + p.title, kaynak:'Wikimedia Commons', kaynak_id:p.title, koleksiyon:'',
+    baslik:String(p.title).replace(/^File:/, '').replace(/\.(webm|ogv|ogg|mp4|mpg|mpeg)$/i, ''),
+    aciklama:clip(v('ImageDescription'), 2000), tarih:v('DateTimeOriginal'), yil:toYear(v('DateTimeOriginal')), dil:'', ulke:'',
+    sure:'', sure_sn:null, lisans:lic, lisans_url:v('LicenseUrl'), risk:commonsRisk(lic, cats), yazar:clip(v('Artist'), 300),
+    konular:clip(cats, 600), sayfa_url:ii.descriptionurl || '', kucuk_resim:ii.thumburl || '', medya_url:ii.url || '', indirme_sayisi:null};
+}
+function nasaRow(it){
+  const d = (it.data || [])[0] || {}; const links = it.links || [];
+  const th = (links.find(l => l.render === 'image' && /thumb|small|medium/i.test(l.href || '')) || links.find(l => l.render === 'image') || {}).href || '';
+  return {uid:'nasa:' + d.nasa_id, kaynak:'NASA', kaynak_id:d.nasa_id, koleksiyon:'NASA ' + (d.center || ''), baslik:clean(d.title) || d.nasa_id,
+    aciklama:clip(clean(d.description), 2000), tarih:d.date_created || '', yil:toYear(d.date_created), dil:'', ulke:'ABD', sure:'', sure_sn:null,
+    lisans:'NASA medyası (genelde telifsiz; logo ve 3. taraf hariç)', lisans_url:'https://www.nasa.gov/nasa-brand-center/images-and-media/', risk:'yesil',
+    yazar:d.center || '', konular:clip((d.keywords || []).join(', '), 600), sayfa_url:'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id),
+    kucuk_resim:th, medya_url:it.href || '', indirme_sayisi:null};
+}
+function hostOf(u){ try { return new URL(u).hostname.replace(/^www\./, ''); } catch(e){ return ''; } }
+function uidFromUrl(u){
+  u = String(u || '').trim(); let m;
+  const dec = s => { try { return decodeURIComponent(s); } catch(e){ return s; } };
+  if ((m = u.match(/archive\.org\/(?:details|download|embed)\/([^\/?#]+)/))) return 'ia:' + dec(m[1]);
+  if ((m = u.match(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/))) return 'commons:' + dec(m[1]).replace(/_/g, ' ');
+  if ((m = u.match(/images\.nasa\.gov\/details\/([^?#\/]+)/))) return 'nasa:' + dec(m[1]);
+  return 'codex:' + fnv(u.replace(/[#?].*$/, '').replace(/\/$/, ''));
+}
+function normRisk(v){
+  v = String(v || '').toLowerCase();
+  if (/ye[sş]il|green|g[uü]venli/.test(v)) return 'yesil';
+  if (/sar[iı]|yellow|gri|gray|grey|amber/.test(v)) return 'sari';
+  if (/k[iı]rm[iı]z[iı]|\bred\b/.test(v)) return 'kirmizi';
+  return null;
+}
+function parseCSV(text){
+  text = String(text).replace(/^﻿/, '');
+  const head = text.split(/\r?\n/, 1)[0] || ''; const cnt = ch => head.split(ch).length - 1;
+  const d = [';', '\t'].reduce((a, b) => cnt(b) > cnt(a) ? b : a, ',');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"' && f === '') q = true;
+    else if (c === d){ row.push(f); f = ''; }
+    else if (c === '\n'){ row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f !== '' || row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function csvObjects(text){
+  const rows = parseCSV(text); if (!rows.length) return {head:[], items:[]};
+  const head = rows[0].map(h => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  return {head, items:rows.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] == null ? '' : r[i]).trim()])))};
+}
+function toCSV(rows, cols){
+  const e = v => { v = v == null ? '' : String(v); return /[",\n\r;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return '﻿' + [cols.join(','), ...rows.map(r => cols.map(c => e(r[c])).join(','))].join('\n') + '\n';
+}
+function codexKlipRow(o){
+  const url = o.sayfa_url || o.url || '';
+  if (!/^https?:\/\//i.test(url)) throw new Error('sayfa_url eksik ya da http(s) ile başlamıyor');
+  return {uid:uidFromUrl(url), kaynak:o.kaynak || hostOf(url), kaynak_id:'', koleksiyon:o.koleksiyon || '', baslik:o.baslik || url,
+    aciklama:clip(o.aciklama, 2000), tarih:o.tarih, yil:toYear(o.yil || o.tarih), dil:o.dil, ulke:o.ulke, sure:o.sure, sure_sn:runtimeSec(o.sure),
+    lisans:o.lisans, lisans_url:o.lisans_url, risk:normRisk(o.risk) || 'sari', yazar:o.yazar, konular:o.konular, sayfa_url:url,
+    kucuk_resim:o.kucuk_resim, medya_url:o.medya_url, indirme_sayisi:null, ekleyen:'codex', notlar:o.notlar};
+}
+function upsertSQL(rows, ekleyen, now, onlyFill){
+  const upd = COLS.filter(c => c !== 'uid' && c !== 'ekleyen').map(c => onlyFill && c !== 'notlar' ? `${c}=COALESCE(${c},excluded.${c})` : `${c}=COALESCE(excluded.${c},${c})`).join(',');
+  return rows.map(r => `INSERT INTO klipler(${COLS.join(',')},ilk_gorulme,son_guncelleme) VALUES(${COLS.map(c => sq(c === 'ekleyen' ? (r.ekleyen || ekleyen) : r[c])).join(',')},${sq(now)},${sq(now)}) ON CONFLICT(uid) DO UPDATE SET ${upd},son_guncelleme=excluded.son_guncelleme;`).join('\n');
+}
+function arsivUpsertSQL(o, now){
+  const c = ARSIV_COLS; const vals = c.map(k => sq(k === 'risk' ? (normRisk(o.risk) || o.risk) : o[k]));
+  const upd = c.filter(k => k !== 'url').map(k => `${k}=COALESCE(excluded.${k},${k})`).join(',');
+  return `INSERT INTO yeni_arsivler(${c.join(',')},durum,eklenme) VALUES(${vals.join(',')},'yeni',${sq(now)}) ON CONFLICT(url) DO UPDATE SET ${upd};`;
+}
+function stateSQL(id, imlec, alinan, toplam, durum, hata, now){
+  return `INSERT INTO kaynak_durum(anahtar,imlec,alinan,toplam,durum,son_calisma,hata) VALUES(${sq(id)},${sq(imlec)},${alinan|0},${toplam == null ? 'NULL' : toplam|0},${sq(durum)},${sq(now)},${sq(hata)}) ON CONFLICT(anahtar) DO UPDATE SET imlec=excluded.imlec,alinan=excluded.alinan,toplam=COALESCE(excluded.toplam,toplam),durum=excluded.durum,son_calisma=excluded.son_calisma,hata=excluded.hata;`;
+}
+const SCHEMA = `CREATE TABLE IF NOT EXISTS klipler(uid TEXT PRIMARY KEY, kaynak TEXT, kaynak_id TEXT, koleksiyon TEXT, baslik TEXT, aciklama TEXT, tarih TEXT, yil INTEGER, dil TEXT, ulke TEXT, sure TEXT, sure_sn INTEGER, lisans TEXT, lisans_url TEXT, risk TEXT, yazar TEXT, konular TEXT, sayfa_url TEXT, kucuk_resim TEXT, medya_url TEXT, indirme_sayisi INTEGER, transkript INTEGER DEFAULT 0, ekleyen TEXT, ilk_gorulme TEXT, son_guncelleme TEXT, notlar TEXT);
+CREATE INDEX IF NOT EXISTS i_kaynak ON klipler(kaynak);
+CREATE INDEX IF NOT EXISTS i_yil ON klipler(yil);
+CREATE INDEX IF NOT EXISTS i_risk ON klipler(risk);
+CREATE TABLE IF NOT EXISTS kaynak_durum(anahtar TEXT PRIMARY KEY, imlec TEXT, alinan INTEGER, toplam INTEGER, durum TEXT, son_calisma TEXT, hata TEXT);
+CREATE TABLE IF NOT EXISTS adaylar(proje TEXT, uid TEXT, not_ TEXT, eklenme TEXT, PRIMARY KEY(proje, uid));
+CREATE TABLE IF NOT EXISTS yeni_arsivler(url TEXT PRIMARY KEY, arsiv_adi TEXT, ulke TEXT, dil TEXT, icerik_turu TEXT, donem TEXT, tahmini_video_sayisi TEXT, lisans_durumu TEXT, risk TEXT, erisim_yontemi TEXT, toplu_liste_url TEXT, notlar TEXT, bulma_tarihi TEXT, durum TEXT, eklenme TEXT);
+CREATE TABLE IF NOT EXISTS ithalat_log(dosya TEXT, tarih TEXT, tur TEXT, eklenen INTEGER, hatali INTEGER, mesaj TEXT);
+CREATE TABLE IF NOT EXISTS parcalar(id INTEGER PRIMARY KEY AUTOINCREMENT, proje TEXT, uid TEXT, etiket TEXT, bas_sn REAL, bit_sn REAL, dosya TEXT, ham_dosya TEXT, olusturma TEXT);
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);`;
+const FTS_TRY = [
+  ['fts5', `CREATE VIRTUAL TABLE IF NOT EXISTS klipler_fts USING fts5(baslik, aciklama, konular, koleksiyon, yazar, content='klipler', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2');`],
+  ['fts5', `CREATE VIRTUAL TABLE IF NOT EXISTS klipler_fts USING fts5(baslik, aciklama, konular, koleksiyon, yazar, content='klipler', content_rowid='rowid');`],
+  ['fts4', `CREATE VIRTUAL TABLE IF NOT EXISTS klipler_fts USING fts4(content="klipler", baslik, aciklama, konular, koleksiyon, yazar);`]
+];
+function ftsQuery(s, mode){
+  const t = String(s || '').replace(/["*^():{}\[\]+\-]/g, ' ').split(/\s+/).filter(Boolean);
+  if (mode === 'fts5') return t.map(x => '"' + x + '"*').join(' ');
+  return t.map(x => x + '*').join(' ');
+}
+const NOISE_TOKENS = ['gamevideos','Fightcade','yoga','spirituality','podcast','mirrortube','social-media-video','vlogs','bliptv','prelinger_mashups','childrenstelevision'];
+const NOISE_SQL = '(k.koleksiyon IS NULL OR NOT (' + NOISE_TOKENS.map(t => `k.koleksiyon LIKE '%${t}%'`).join(' OR ') + '))';
+function searchSQL(f, mode){
+  const w = []; let from = 'klipler k'; let order = 'k.son_guncelleme DESC'; const pj = sq(f.proje || 'genel');
+  const m = f.q && mode !== 'none' ? ftsQuery(f.q, mode) : '';
+  if (m){ from += ' JOIN klipler_fts ON klipler_fts.rowid=k.rowid'; w.push(`klipler_fts MATCH ${sq(m)}`); order = mode === 'fts5' ? 'bm25(klipler_fts)' : 'k.indirme_sayisi DESC'; }
+  else if (f.q){ const like = sq('%' + f.q + '%'); w.push(`(k.baslik LIKE ${like} OR k.aciklama LIKE ${like} OR k.konular LIKE ${like})`); }
+  if (f.kaynak) w.push(`k.kaynak=${sq(f.kaynak)}`);
+  if (f.risk) w.push(`k.risk=${sq(f.risk)}`);
+  if (f.y1) w.push(`k.yil>=${parseInt(f.y1, 10) || 0}`);
+  if (f.y2) w.push(`k.yil<=${parseInt(f.y2, 10) || 9999}`);
+  if (f.aday) w.push(`EXISTS(SELECT 1 FROM adaylar a WHERE a.uid=k.uid AND a.proje=${pj})`);
+  if (!f.gurultu) w.push(NOISE_SQL);
+  if (f.uids && f.uids.length) w.push(`k.uid IN (${f.uids.slice(0, 500).map(sq).join(',')})`);
+  const where = w.length ? ' WHERE ' + w.join(' AND ') : '';
+  const lim = Math.max(1, Math.min(5000, f.limit | 0 || 48)); const off = Math.max(0, f.offset | 0);
+  return {
+    list:`SELECT k.uid,k.kaynak,k.kaynak_id,k.koleksiyon,k.baslik,k.aciklama,k.tarih,k.yil,k.dil,k.ulke,k.sure,k.lisans,k.lisans_url,k.risk,k.yazar,k.konular,k.sayfa_url,k.kucuk_resim,k.medya_url,k.ekleyen,k.notlar,(SELECT COUNT(*) FROM adaylar a WHERE a.uid=k.uid AND a.proje=${pj}) AS aday,(SELECT not_ FROM adaylar a WHERE a.uid=k.uid AND a.proje=${pj}) AS aday_not,(SELECT group_concat(DISTINCT p.proje) FROM parcalar p WHERE p.uid=k.uid) AS kullanilan FROM ${from}${where} ORDER BY ${order} LIMIT ${lim} OFFSET ${off};`,
+    count:`SELECT COUNT(*) AS n FROM ${from}${where};`
+  };
+}
+function mergeSources(saved){
+  const out = DEFAULT_SOURCES.map(d => { const s = (saved || []).find(x => x.id === d.id); return s ? {...d, acik:!!s.acik} : {...d}; });
+  for (const s of saved || []) if (!out.find(x => x.id === s.id) && s.tur === 'ia' && s.q) out.push(s);
+  return out;
+}
+// PURE-END
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RISK_TXT = {yesil:'Yeşil', sari:'Sarı', kirmizi:'Kırmızı'};
+const riskTag = r => r ? `<span class="risk ${esc(r)}">${esc(RISK_TXT[r] || r)}</span>` : '';
+const PATHX = 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin"; ';
+let D, HOME, ROOT, DB, TMP, SET, FTS = 'none';
+const RUN = {on:false, stop:false};
+const F = {q:'', kaynak:'', risk:'', y1:'', y2:'', proje:'genel', aday:false, offset:0, limit:48};
+let RESULTS = [], SELECTED = null;
+
+function toast(t){ const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3500); }
+function log(msg, err){
+  const line = `[${new Date().toLocaleTimeString('tr-TR')}] ${msg}`;
+  const box = $('#log'); const div = document.createElement('div'); if (err) div.className = 'e'; div.textContent = line; box.prepend(div);
+  while (box.childNodes.length > 800) box.lastChild.remove();
+  if (D && ROOT) D.fs.appendFile(`${ROOT}/loglar/${new Date().toISOString().slice(0,10)}.log`, line + '\n').catch(() => {});
+}
+async function sh(cmd, opt){ return D.childProcess.exec(PATHX + cmd, {timeout:600000, ...(opt || {})}); }
+async function sql(text, json){
+  const r = await sh(`sqlite3 -bail ${json ? '-json ' : ''}${shq(DB)}`, {input:'.timeout 8000\n' + text + '\n'});
+  if (r.code !== 0) throw new Error('SQLite: ' + (r.stderr || r.stdout).trim().slice(0, 400));
+  if (r.truncated) throw new Error('SQLite çıktısı çok büyük');
+  if (!json) return r.stdout;
+  const out = r.stdout.trim(); if (!out) return [];
+  return out.split(/\n(?=\[)/).map(x => JSON.parse(x)).flat();
+}
+async function getJSON(url){
+  const f = `${TMP}/r_${Date.now()}_${Math.random().toString(36).slice(2)}.json`;
+  const r = await sh(`curl -sS -L --compressed --max-time 120 --retry 3 --retry-delay 8 -A ${shq(UA)} -o ${shq(f)} -w '%{http_code}' ${shq(url)}`, {timeout:400000});
+  const code = (r.stdout || '').trim();
+  if (r.code !== 0) throw new Error('curl: ' + (r.stderr || '').trim().slice(0, 200));
+  let txt = '';
+  try { txt = await D.fs.readFile(f, 'utf8'); } finally { D.fs.rm(f, {force:true}).catch(() => {}); }
+  if (code !== '200') throw new Error('HTTP ' + code + ' ' + txt.slice(0, 160));
+  return JSON.parse(txt);
+}
+const nowIso = () => new Date().toISOString();
+
+async function saveSettings(){ await D.fs.writeFile(`${ROOT}/ayarlar.json`, JSON.stringify(SET, null, 2), 'utf8'); }
+async function loadSettings(){
+  let saved = {};
+  try { saved = JSON.parse(await D.fs.readFile(`${ROOT}/ayarlar.json`, 'utf8')); } catch(e){}
+  SET = {gecikme_ms:saved.gecikme_ms || 1000, kaynaklar:mergeSources(saved.kaynaklar)};
+  await saveSettings();
+}
+
+async function writeIfMissing(path, content){ if (!(await D.fs.exists(path))) await D.fs.writeFile(path, content, 'utf8'); }
+async function templates(){
+  const S = `${ROOT}/sablonlar`;
+  await writeIfMissing(`${S}/arsiv_ornek.csv`, toCSV([{arsiv_adi:'Open Beelden (Open Images)', url:'https://www.openbeelden.nl/', ulke:'Hollanda', dil:'nl, en', icerik_turu:'haber filmleri, belgesel, amatör film', donem:'1900-2000', tahmini_video_sayisi:'7000+', lisans_durumu:'çoğu CC BY-SA veya kamu malı; dosya başına yazıyor', risk:'sari', erisim_yontemi:'api', toplu_liste_url:'https://www.openbeelden.nl/feeds/oai/', notlar:'OAI-PMH ile tüm katalog çekilebilir', bulma_tarihi:'2026-11-29'}], ARSIV_COLS));
+  await writeIfMissing(`${S}/klip_ornek.csv`, toCSV([{kaynak:'Internet Archive', baslik:'Zeppelin Explodes (Hindenburg, 1937)', sayfa_url:'https://archive.org/details/1937-05-10_Special_Release_Zeppelin_Explodes', medya_url:'', kucuk_resim:'', tarih:'1937-05-10', yil:'1937', ulke:'ABD', dil:'en', sure:'', lisans:'Kamu malı (Universal Newsreels)', lisans_url:'', risk:'yesil', aciklama:'Universal haber filmi: Hindenburg zeplininin Lakehurst\'te yanışı', konular:'hindenburg, zeppelin, 1937, disaster', notlar:'Almanya hedef kitlesi için güçlü konu'}], KLIP_COLS));
+  await writeIfMissing(`${S}/CODEX_TALIMATI.md`, CODEX_TXT);
+}
+const CODEX_TXT = `# Codex günlük arşiv araştırması
+
+## Görev
+Tarihi video arşivleri keşfet: telifsiz (kamu malı, CC0, ABD devlet yapımı), açık lisanslı (CC BY, CC BY-SA) ya da gri alanda kalan kaynaklar. Her dil ve ülke dahil: Rusça, Almanca, Fransızca, Norveççe, Lehçe, Çekçe, İtalyanca, İspanyolca, Japonca vb.
+Amaç tek tek klip bulmak değil, "Arşiv Avcısı" uygulamasının henüz bilmediği YENİ KAYNAKLARI bulmak. Uygulama bir kaynağın tüm kataloğunu kendisi çekebilir; bunun için en değerli bilgi toplu erişim adresidir (API, OAI-PMH, JSON, sitemap, toplu liste).
+
+## Çıktı (her gün)
+1. arsiv_YYYY-MM-DD.csv  (zorunlu, 5–15 satır)
+2. klip_YYYY-MM-DD.csv   (isteğe bağlı; yalnızca gerçekten özel, başka yerde olmayan bir klip bulduysan)
+
+Dosyaları şuraya kaydet: ~/ArsivAvcisi/gelen/
+Format: UTF-8, virgülle ayrılmış, ilk satır başlık. İçinde virgül olan alanları çift tırnak içine al.
+
+## arsiv_*.csv sütunları (bu sırayla)
+${ARSIV_COLS.join(',')}
+
+- url: arşivin ana sayfası (benzersiz anahtar; aynı url tekrar gelirse güncellenir)
+- erisim_yontemi: api | oai-pmh | toplu_liste | tek_tek_indirme | sadece_izleme
+- toplu_liste_url: tüm kataloğun çekilebildiği adres; yoksa boş bırak
+- risk: yesil | sari | kirmizi
+  - yesil: kamu malı, CC0, ABD federal devlet yapımı, yapımcısı 70+ yıl önce ölmüş erken sinema
+  - sari: CC BY / CC BY-SA, gri alan (ör. ABD'de kamu malı ama Avrupa'da belirsiz, Sovyet dönemi)
+  - kirmizi: yalnızca izleme serbest, yeniden kullanım ücretli/yasak
+- lisans_durumu: kurumun kullanım şartlarından kısa özet (kendi cümlenle)
+- bulma_tarihi: YYYY-MM-DD
+
+## klip_*.csv sütunları
+${KLIP_COLS.join(',')}
+
+- sayfa_url zorunlu ve gerçekten açılan bir sayfa olmalı.
+
+## Kurallar
+- Uydurma yok. Sadece gerçekten açılan, var olan URL'ler. Emin olmadığın alanı boş bırak.
+- "İzlemesi ücretsiz" ile "yeniden kullanımı serbest" farklıdır; kullanım şartlarını oku.
+- ~/ArsivAvcisi/sablonlar/arsiv_bilinenler.csv dosyasındaki arşivleri tekrar önerme.
+- Öncelik: Avrupa (Almanya, Norveç, Fransa, Hollanda, İskandinavya, Doğu Avrupa), Rusya/Sovyet, sonra diğerleri.
+- Konu fikri olarak şu tür malzemeler değerli: haber filmleri (newsreel, Wochenschau, actualités, кинохроника), eğitim/endüstri filmleri, erken sinema (1895–1930), amatör filmler, devlet ve ordu arşivleri, uzay ve bilim.
+`;
+
+async function boot(){
+  HOME = await D.os.homedir(); ROOT = HOME + '/ArsivAvcisi'; DB = ROOT + '/katalog.sqlite'; TMP = ROOT + '/tmp';
+  for (const d of ['', '/gelen', '/islenen', '/hatali', '/sablonlar', '/disari', '/loglar', '/tmp', '/onbellek/kucuk', '/projeler']) await D.fs.mkdir(ROOT + d, {recursive:true});
+  const t = await sh('for c in sqlite3 curl ffmpeg yt-dlp; do p=$(command -v $c); echo "$c=${p:-YOK}"; done');
+  const tools = Object.fromEntries(t.stdout.trim().split('\n').map(l => l.split('=')));
+  $('#sys').innerHTML = `Klasör: <b>${esc(ROOT)}</b><br>` + Object.entries(tools).map(([k, v]) => `${esc(k)}: <b>${v === 'YOK' ? 'yok' : 'var'}</b>${v === 'YOK' && k === 'ffmpeg' ? ' (v3 kesme adımı için gerekecek: <code>brew install ffmpeg</code>)' : ''}`).join(' · ');
+  if (tools.sqlite3 === 'YOK' || tools.curl === 'YOK'){ $('#gate').hidden = false; $('#app').hidden = true; $('#gateMsg').textContent = 'sqlite3 ya da curl bulunamadı. macOS\'ta ikisi de normalde yüklü gelir; Terminal\'de "xcode-select --install" komutunu çalıştırıp uygulamayı yeniden aç.'; return; }
+  await sql(SCHEMA);
+  for (const [mode, stmt] of FTS_TRY){ try { await sql(stmt); FTS = mode; break; } catch(e){} }
+  $('#gelenYol').textContent = ROOT + '/gelen';
+  await loadSettings(); await templates();
+  log(`Hazır. Arama motoru: ${FTS}. Klasör: ${ROOT}`);
+  await refreshStats(); renderSources(); await fillKaynakFilter(); await renderArsivler();
+  await scanInbox(true);
+  await runSearch();
+}
+
+async function refreshStats(){
+  const rows = await sql('SELECT kaynak, COUNT(*) AS n FROM klipler GROUP BY kaynak ORDER BY n DESC;', true);
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  const ar = await sql("SELECT COUNT(*) AS n FROM yeni_arsivler WHERE durum='yeni';", true);
+  $('#stats').innerHTML = `<span>Katalog <b>${total.toLocaleString('tr-TR')}</b> klip</span>` + rows.slice(0, 4).map(r => `<span>${esc(r.kaynak)} <b>${r.n.toLocaleString('tr-TR')}</b></span>`).join('') + `<span>Yeni arşiv <b>${ar[0] ? ar[0].n : 0}</b></span>`;
+}
+async function fillKaynakFilter(){
+  const rows = await sql('SELECT DISTINCT kaynak FROM klipler WHERE kaynak IS NOT NULL ORDER BY kaynak;', true);
+  const sel = $('#fKaynak'); const cur = sel.value;
+  sel.innerHTML = '<option value="">Tüm kaynaklar</option>' + rows.map(r => `<option>${esc(r.kaynak)}</option>`).join('');
+  sel.value = cur;
+}
+
+// ---------- arama ----------
+function readForm(){
+  Object.assign(F, {q:$('#q').value.trim(), kaynak:$('#fKaynak').value, risk:$('#fRisk').value, y1:$('#fY1').value, y2:$('#fY2').value, proje:$('#fProje').value.trim() || 'genel', aday:$('#fAday').checked, gurultu:$('#fGur').checked});
+}
+async function runSearch(){
+  REASON.clear(); const s = searchSQL(F, FTS); let n = 0;
+  try { const [c] = await sql(s.count, true); n = c ? c.n : 0; RESULTS = await sql(s.list, true); }
+  catch(e){ log('Arama hatası: ' + e.message, true); RESULTS = []; }
+  renderResults(n);
+}
+const REASON = new Map();
+function renderResults(n, metaOverride){
+  $('#meta').textContent = metaOverride || (`${n.toLocaleString('tr-TR')} sonuç` + (F.q ? ` · "${F.q}"` : '') + (F.aday ? ` · proje: ${F.proje}` : ''));
+  $('#ftsMode').textContent = FTS === 'none' ? 'basit arama' : 'tam metin arama';
+  const g = $('#grid');
+  if (!RESULTS.length){
+    const empty = n === 0 && !F.q && !F.kaynak && !F.risk && !F.aday;
+    g.innerHTML = `<div class="empty" style="grid-column:1/-1">${empty ? 'Katalog henüz boş. <b>Kaynaklar</b> sekmesinden "Seçilileri topla" ile başla; ilk sonuçlar birkaç dakika içinde gelir.' : 'Bu aramayla sonuç yok. Daha kısa ya da İngilizce bir kelime dene.'}</div>`;
+  } else {
+    g.innerHTML = RESULTS.map((r, i) => `<div class="can${SELECTED === r.uid ? ' sel' : ''}" data-i="${i}" role="button" tabindex="0">
+      <div class="still" data-uid="${esc(r.uid)}">${r.kucuk_resim ? 'yükleniyor' : 'görsel yok'}<span class="star${r.aday ? ' on' : ''}" data-star="${i}" title="Aday listesine ekle/çıkar" role="button" aria-label="Aday">★</span></div>
+      <div class="lbl"><strong>${esc(r.baslik)}</strong><small>${r.yil ? esc(r.yil) + ' · ' : ''}${esc(r.kaynak)} ${riskTag(r.risk)}${r.kullanilan ? ' <span class="used" title="Bu klipten parça kesilmiş: ' + esc(r.kullanilan) + '">kullanıldı</span>' : ''}</small>${REASON.get(r.uid) ? '<small class="why">' + esc(REASON.get(r.uid)) + '</small>' : ''}</div></div>`).join('');
+  }
+  const pages = Math.ceil(n / F.limit), cur = Math.floor(F.offset / F.limit) + 1;
+  $('#pager').innerHTML = pages > 1 ? `<button data-p="-1" ${cur <= 1 ? 'disabled' : ''}>Önceki</button><span>${cur} / ${pages.toLocaleString('tr-TR')}</span><button data-p="1" ${cur >= pages ? 'disabled' : ''}>Sonraki</button>` : '';
+  loadThumbs(RESULTS);
+}
+const THUMBS = new Map();
+async function thumbData(uid, url){
+  if (!url) return null;
+  if (THUMBS.has(uid)) return THUMBS.get(uid);
+  const f = `${ROOT}/onbellek/kucuk/${fnv(uid)}`;
+  let ok = await D.fs.exists(f);
+  if (!ok){
+    let u = url; try { u = encodeURI(decodeURI(url)); } catch(e){}
+    const r = await sh(`curl -fsSL --max-time 30 -A ${shq(UA)} -o ${shq(f)} ${shq(u)}`, {timeout:45000});
+    ok = r.code === 0 && await D.fs.exists(f);
+  }
+  if (!ok){ THUMBS.set(uid, null); return null; }
+  const b = await D.fs.readFile(f, 'base64');
+  const mime = b.startsWith('iVBOR') ? 'image/png' : b.startsWith('R0lG') ? 'image/gif' : b.startsWith('UklG') ? 'image/webp' : 'image/jpeg';
+  const d = `data:${mime};base64,${b}`; THUMBS.set(uid, d); return d;
+}
+let thumbGen = 0;
+async function loadThumbs(list){
+  const gen = ++thumbGen; const q = list.slice();
+  const worker = async () => { while (q.length && gen === thumbGen){ const r = q.shift(); const d = await thumbData(r.uid, r.kucuk_resim).catch(() => null); if (gen !== thumbGen) return; const el = document.querySelector(`.still[data-uid="${CSS.escape(r.uid)}"]`); if (!el) continue; const star = el.querySelector('.star'); el.textContent = d ? '' : 'görsel yok'; if (d){ const img = new Image(); img.alt = ''; img.src = d; el.appendChild(img); } if (star) el.appendChild(star); if (SELECTED === r.uid && d){ const big = document.querySelector('#detail .big'); if (big){ big.innerHTML = ''; const im = new Image(); im.src = d; im.alt = ''; big.appendChild(im); } } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
+function showDetail(r){
+  SELECTED = r.uid;
+  document.querySelectorAll('.can').forEach(c => c.classList.toggle('sel', RESULTS[+c.dataset.i] && RESULTS[+c.dataset.i].uid === r.uid));
+  const p = safeUrl(r.sayfa_url), m = safeUrl(r.medya_url), l = safeUrl(r.lisans_url);
+  const fields = [['Kaynak', r.kaynak], ['Koleksiyon', r.koleksiyon], ['Tarih', r.tarih || r.yil], ['Süre', r.sure], ['Dil', r.dil], ['Ülke', r.ulke], ['Yapan', r.yazar], ['Lisans', r.lisans], ['Konular', r.konular], ['Ekleyen', r.ekleyen], ['Not', r.notlar], ['Kimlik', r.uid]].filter(x => x[1]);
+  $('#detail').innerHTML = `<div class="big">${THUMBS.get(r.uid) ? '' : 'görsel yok'}</div>
+    <h2>${esc(r.baslik)}</h2><div>${riskTag(r.risk)}</div>
+    <dl>${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${REASON.get(r.uid) ? `<div class="desc" style="border-left:3px solid var(--red);padding-left:8px"><b>Claude:</b> ${esc(REASON.get(r.uid))}</div>` : ''}${r.kullanilan ? `<div class="desc"><b>Dikkat:</b> bu klipten daha önce parça kesilmiş (proje: ${esc(r.kullanilan)}). Aynı sahneyi başka kanalda kullanma.</div>` : ''}
+    ${r.aciklama ? `<div class="desc">${esc(r.aciklama)}</div>` : ''}
+    <div class="row">${p ? `<a href="${esc(p)}" target="_blank" rel="noopener">Sayfayı aç</a>` : ''}${m ? `<a href="${esc(m)}" target="_blank" rel="noopener">Medya dosyası</a>` : ''}${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">Lisans</a>` : ''}</div>
+    <div class="row"><button class="main" id="dStar">${r.aday ? 'Adaylardan çıkar' : 'Aday listesine ekle'}</button></div>
+    <div class="row" style="flex-direction:column"><label for="dNot" style="font-size:13px;color:var(--mute)">Aday notu (proje: ${esc(F.proje)})</label><textarea id="dNot" rows="3" placeholder="Hangi sahne, hangi saniye, neden…">${esc(r.aday_not || '')}</textarea></div>
+    <div class="cut"><h3>Parça kes ve indir</h3>
+      <div class="row"><input id="pBas" placeholder="Başlangıç 1:23" style="width:105px"><input id="pBit" placeholder="Bitiş 1:40" style="width:105px"><input id="pEtiket" placeholder="Sahne adı" style="flex:1;min-width:90px"></div>
+      <div class="row"><label style="font-size:13px;color:var(--mute)"><input id="pSes" type="checkbox"> Orijinal sesi koru</label></div>
+      <div class="row"><button class="main" id="pGo">Kes ve indir</button><button id="pHam">Tüm filmi indir</button><button id="pAc">Proje klasörü</button></div>
+      <div class="pdurum" id="pDurum"></div><div id="pListe"></div></div>`;
+  const d = THUMBS.get(r.uid); if (d){ const im = new Image(); im.src = d; im.alt = ''; $('#detail .big').appendChild(im); }
+  $('#dStar').onclick = () => toggleAday(r);
+  $('#pGo').onclick = () => cutClip(r); $('#pHam').onclick = () => downloadRaw(r, true); $('#pAc').onclick = () => D.shell.openPath(`${ROOT}/projeler/${slug(F.proje)}`).catch(e => toast('Klasör henüz yok; önce bir parça indir')); listCuts(r);
+  $('#dNot').onchange = async e => { const v = e.target.value; r.aday_not = v; if (!r.aday) await toggleAday(r, true); await sql(`UPDATE adaylar SET not_=${sq(v)} WHERE proje=${sq(F.proje)} AND uid=${sq(r.uid)};`); toast('Not kaydedildi'); };
+}
+async function toggleAday(r, forceOn){
+  const on = forceOn || !r.aday;
+  await sql(on ? `INSERT OR IGNORE INTO adaylar(proje,uid,not_,eklenme) VALUES(${sq(F.proje)},${sq(r.uid)},NULL,${sq(nowIso())});` : `DELETE FROM adaylar WHERE proje=${sq(F.proje)} AND uid=${sq(r.uid)};`);
+  r.aday = on ? 1 : 0;
+  const i = RESULTS.indexOf(r); const st = document.querySelector(`[data-star="${i}"]`); if (st) st.classList.toggle('on', on);
+  if (SELECTED === r.uid) showDetail(r);
+}
+// ---------- parça kes / indir ----------
+const VID_EXT = /\.(mp4|m4v|mov|mpg|mpeg|ogv|webm|avi|mkv)$/i;
+const slug = t => String(t || 'genel').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).toLowerCase() || 'x';
+function parseTime(t){
+  const x = String(t || '').trim().replace(',', '.'); if (!x) return NaN;
+  const p = x.split(':').map(Number); if (p.length > 3 || p.some(n => !isFinite(n) || n < 0)) return NaN;
+  return p.reduce((a, n) => a * 60 + n, 0);
+}
+function fmtTime(sn){ sn = Math.max(0, +sn || 0); const h = Math.floor(sn / 3600), m = Math.floor(sn % 3600 / 60), c = (sn % 60).toFixed(1).padStart(4, '0'); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + c; }
+const IA_ORDER = ['h.264', 'mpeg4', '512kb mpeg4', 'ogg video', 'webm', 'mpeg2', 'matroska', 'quicktime'];
+function pickIaFile(files){
+  const c = (files || []).filter(f => VID_EXT.test(f.name || '') && !/thumb|\.gif$/i.test(f.format || '') && !/_sample|_trailer/i.test(f.name));
+  const rank = f => { const i = IA_ORDER.indexOf(String(f.format || '').toLowerCase()); return i < 0 ? 50 : i; };
+  const MAX = 1.5e9;
+  c.sort((a, b) => (a.source === 'original') - (b.source === 'original') || rank(a) - rank(b) || (+b.size || 0) - (+a.size || 0));
+  return c.find(f => (+f.size || 0) <= MAX) || c[0] || null;
+}
+async function resolveMedia(r){
+  const direct = safeUrl(r.medya_url);
+  if (direct && VID_EXT.test(direct.split('?')[0])) return {url:direct, name:decodeURIComponent(direct.split('?')[0].split('/').pop()), size:0};
+  const m = String(r.sayfa_url || '').match(/archive\.org\/details\/([^/?#]+)/);
+  const id = r.kaynak === 'Internet Archive' ? (r.kaynak_id || (m && m[1])) : (m && m[1]);
+  if (!id) throw new Error('Bu kayıt için indirilebilir video adresi bulunamadı (sayfayı açıp elle indir).');
+  const j = await getJSON(`https://archive.org/metadata/${encodeURIComponent(id)}`);
+  const f = pickIaFile(j.files); if (!f) throw new Error('Arşivde indirilebilir video dosyası yok.');
+  return {url:`https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`, name:f.name.split('/').pop(), size:+f.size || 0, format:f.format};
+}
+function pdurum(t){ const el = $('#pDurum'); if (el) el.textContent = t; }
+async function fsize(p){ try { const r = await sh(`stat -f%z ${shq(p)} 2>/dev/null || stat -c%s ${shq(p)}`); return +r.stdout.trim() || 0; } catch(e){ return 0; } }
+async function downloadRaw(r, openAfter, proje){
+  const dir = `${ROOT}/projeler/${slug(proje || F.proje)}/ham`; await D.fs.mkdir(dir, {recursive:true});
+  pdurum('Dosya adresi aranıyor…');
+  let med; try { med = await resolveMedia(r); } catch(e){ pdurum(e.message); log('İndirme: ' + e.message, true); return null; }
+  const ext = (med.name.match(/\.[A-Za-z0-9]+$/) || ['.mp4'])[0].toLowerCase();
+  const file = `${dir}/${slug(r.baslik).slice(0, 36)}_${fnv(r.uid)}${ext}`;
+  const have = await D.fs.exists(file) ? await fsize(file) : 0;
+  if (have && (!med.size || have >= med.size)){ pdurum('Ham dosya zaten var.'); }
+  else {
+    pdurum(`İndiriliyor: ${med.name}${med.size ? ' (' + (med.size / 1e6).toFixed(0) + ' MB)' : ''}… bekle`); log(`İndirme başladı: ${med.name}`);
+    const x = await sh(`curl -fL -C - --retry 3 --retry-delay 5 -A ${shq(UA)} -o ${shq(file)} ${shq(med.url)}`, {timeout:3600000});
+    if (x.code !== 0){ pdurum('İndirme başarısız: ' + (x.stderr || '').trim().slice(0, 160)); log('İndirme hatası: ' + (x.stderr || '').trim().slice(0, 200), true); return null; }
+    log(`İndirildi: ${file}`);
+  }
+  pdurum('Ham dosya hazır: ' + file.replace(ROOT, '~/ArsivAvcisi'));
+  if (openAfter) D.shell.showItemInFolder(file).catch(() => {});
+  return file;
+}
+async function cutClip(r){
+  const t0 = parseTime($('#pBas').value), t1 = parseTime($('#pBit').value);
+  if (!isFinite(t0) || !isFinite(t1) || t1 <= t0){ pdurum('Başlangıç ve bitişi doğru yaz (örnek 1:23 ve 1:40; bitiş başlangıçtan büyük olmalı).'); return; }
+  if (t1 - t0 > 600){ pdurum('Parça 10 dakikadan uzun olamaz.'); return; }
+  const etiket = $('#pEtiket').value.trim() || r.baslik; const ses = $('#pSes').checked;
+  const raw = await downloadRaw(r, false); if (!raw) return;
+  const ff = await sh('command -v ffmpeg');
+  const proje = F.proje, dir = `${ROOT}/projeler/${slug(proje)}/parcalar`; await D.fs.mkdir(dir, {recursive:true});
+  let out = null;
+  if (ff.code !== 0 || !ff.stdout.trim()){
+    pdurum('ffmpeg kurulu değil: ham dosya indirildi, kesim kaydedildi ama video kesilmedi. Terminalde "brew install ffmpeg" yazıp bir kez çalıştır, sonra aynı parçayı tekrar kes.');
+    log('ffmpeg yok; parça sadece kaydedildi (kesim yapılmadı).', true);
+  } else {
+    const [n] = await sql('SELECT COALESCE(MAX(id),0)+1 AS n FROM parcalar;', true);
+    out = `${dir}/${String(n.n).padStart(3, '0')}_${slug(etiket).slice(0, 30)}.mp4`;
+    pdurum('Kesiliyor…');
+    const cmd = `ffmpeg -hide_banner -loglevel error -y -ss ${t0.toFixed(2)} -i ${shq(raw)} -t ${(t1 - t0).toFixed(2)} -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p ${ses ? '-c:a aac -b:a 160k' : '-an'} -movflags +faststart ${shq(out)}`;
+    const x = await sh(cmd, {timeout:600000});
+    if (x.code !== 0 || !(await D.fs.exists(out))){ pdurum('Kesme hatası: ' + (x.stderr || '').trim().slice(0, 200)); log('ffmpeg hatası: ' + (x.stderr || '').trim().slice(0, 300), true); return; }
+  }
+  await sql(`INSERT INTO parcalar(proje,uid,etiket,bas_sn,bit_sn,dosya,ham_dosya,olusturma) VALUES(${sq(proje)},${sq(r.uid)},${sq(etiket)},${t0},${t1},${sq(out)},${sq(raw)},${sq(nowIso())});`);
+  await writeProjectFiles(proje);
+  if (out){ pdurum('Hazır: ' + out.replace(ROOT, '~/ArsivAvcisi')); toast('Parça kaydedildi'); log(`Parça: ${out} (${fmtTime(t0)}–${fmtTime(t1)})`); }
+  listCuts(r);
+}
+async function listCuts(r){
+  const el = $('#pListe'); if (!el) return;
+  try {
+    const rows = await sql(`SELECT id,etiket,bas_sn,bit_sn,dosya FROM parcalar WHERE proje=${sq(F.proje)} AND uid=${sq(r.uid)} ORDER BY id;`, true);
+    el.innerHTML = rows.length ? rows.map(x => `<div class="pl">#${x.id} ${esc(x.etiket)} · ${fmtTime(x.bas_sn)}–${fmtTime(x.bit_sn)}${x.dosya ? '' : ' · (kesilmedi)'}</div>`).join('') : '';
+  } catch(e){}
+}
+async function writeProjectFiles(proje){
+  const rows = await sql(`SELECT p.id,p.etiket,p.bas_sn,p.bit_sn,p.dosya,k.baslik,k.yil,k.kaynak,k.koleksiyon,k.sayfa_url,k.lisans,k.risk,k.yazar FROM parcalar p JOIN klipler k ON k.uid=p.uid WHERE p.proje=${sq(proje)} ORDER BY p.id;`, true);
+  const dir = `${ROOT}/projeler/${slug(proje)}`; await D.fs.mkdir(dir, {recursive:true});
+  await D.fs.writeFile(`${dir}/kaynaklar.csv`, toCSV(rows.map(x => ({...x, bas:fmtTime(x.bas_sn), bit:fmtTime(x.bit_sn)})), ['id','etiket','dosya','baslik','yil','kaynak','koleksiyon','sayfa_url','lisans','risk','yazar','bas','bit']), 'utf8');
+  const seen = new Set(); const lines = [];
+  for (const x of rows){ if (seen.has(x.sayfa_url)) continue; seen.add(x.sayfa_url); lines.push(`• ${x.baslik}${x.yil ? ' (' + x.yil + ')' : ''}${x.yazar ? ' – ' + x.yazar : ''} – ${x.kaynak}${x.lisans ? ', ' + x.lisans : ''} – ${x.sayfa_url}`); }
+  await D.fs.writeFile(`${dir}/kredi.txt`, 'Archival footage sources:\n' + lines.join('\n') + '\n', 'utf8');
+}
+// ---------- Claude'a sor ----------
+let SAMPLE = null, ASKCTL = null;
+const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+function askErr(e){
+  const m = {not_granted:'İzin verilmedi. Claude\'un bu uygulamada çalışmasına izin ver.', rate_limited:'Claude limiti doldu ya da çok sık istendi; biraz sonra tekrar dene.', cancelled:'Durduruldu.', invalid_json:'Claude cevabı okunamadı; tekrar dene.', prompt_too_large:'Aday listesi çok büyük; konuyu daraltıp tekrar dene.', session_expired:'Oturum doldu; Claude\'a yeniden giriş yap.'};
+  return m[e && e.code] || ('Claude hatası: ' + ((e && e.message) || e));
+}
+async function askClaude(){
+  const konu = $('#aKonu').value.trim(); const st = t => { $('#aSt').textContent = t; };
+  if (!konu){ st('Önce konuyu yaz.'); return; }
+  readForm(); const proje = F.proje; const careful = $('#aKal').checked;
+  ASKCTL = new AbortController(); $('#aGo').disabled = true; $('#aDur').hidden = false;
+  try {
+    st('Arama kelimeleri çıkarılıyor…');
+    const qs = await SAMPLE.json(`You help a documentary editor search a local catalog of public-domain and archival film clips (Internet Archive, Wikimedia Commons, NASA). Titles and descriptions are mostly English, some Russian, German, French.\nTopic brief from the editor:\n"""${konu}"""\n\nReturn ONLY a JSON array of 8 to 12 short search queries (each 1-3 words, no operators). Mix: the exact event/project/film names, distinctive people or places, era-typical newsreel or government-film phrasing, and a few synonyms. Example: ["plowshare","project gnome","nuclear excavation","atomic canal"]`, {modelTier:'quick', signal:ASKCTL.signal});
+    const queries = (Array.isArray(qs) ? qs : []).map(x => String(x).trim()).filter(Boolean).slice(0, 12);
+    if (!queries.length) throw {code:'invalid_json', message:'sorgu yok'};
+    st(`Katalogda aranıyor (${queries.length} sorgu)…`);
+    const cand = new Map();
+    for (const q of queries){
+      const sqlq = searchSQL({...F, q, aday:false, kaynak:'', limit:30, offset:0, uids:null}, FTS).list;
+      let rows = []; try { rows = await sql(sqlq, true); } catch(e){ log('Claude aday araması: ' + e.message, true); }
+      for (const r of rows) if (!cand.has(r.uid)) cand.set(r.uid, r);
+      if (cand.size >= 160) break;
+    }
+    if (!cand.size){ st('Katalogda uygun klip bulunamadı. Konuyu başka kelimelerle anlat ya da Kaynaklar sekmesinden daha çok arşiv topla.'); return; }
+    const list = [...cand.values()].slice(0, 160);
+    const lines = list.map(r => [r.uid, r.yil || '', short(r.koleksiyon, 22), r.risk || '', r.sure || '', short(r.baslik, 80), short(r.aciklama, 170), r.kullanilan ? 'KULLANILDI:' + r.kullanilan : ''].join(' | ')).join('\n');
+    st(`${list.length} aday var; Claude en iyilerini seçiyor…`);
+    const pick = await SAMPLE.json(`You are the research editor for a short documentary video. Brief:\n"""${konu}"""\n\nBelow are candidate clips from a catalog, one per line: uid | year | collection | risk (yesil=public domain, sari=conditional, kirmizi=restricted) | duration | title | description | optional usage flag.\nPick the best 10 to 16 clips for this video. Rules:\n- Choose clips that really show the subject; skip unrelated titles (software, cartoons, name collisions).\n- Many entries are copies of the same film: pick one copy and mention that duplicates exist.\n- Prefer yesil over sari when quality is similar; never hide risk.\n- Avoid clips flagged KULLANILDI unless there is no alternative.\n- Give each clip a role: acilis, baglam, ana-sahne, kapanis, ek.\n- "neden" must be one short Turkish sentence (what to use it for, what to check). Do not invent facts about footage you have not seen; if unsure say what to verify.\nReply with ONLY a JSON array, best first: [{"uid":"...","rol":"ana-sahne","puan":1-5,"neden":"..."}]. Use only uids from the list.\n\nCANDIDATES:\n${lines}`, {modelTier:careful ? 'complex' : 'default', signal:ASKCTL.signal});
+    const ok = (Array.isArray(pick) ? pick : []).filter(x => x && cand.has(String(x.uid)));
+    if (!ok.length) throw {code:'invalid_json', message:'seçim yok'};
+    REASON.clear();
+    for (const x of ok) REASON.set(String(x.uid), `[${x.rol || 'ek'} · ${x.puan || '?'}/5] ${x.neden || ''}`);
+    const ts = nowIso();
+    await sql('BEGIN;\n' + ok.map(x => `INSERT OR IGNORE INTO adaylar(proje,uid,not_,eklenme) VALUES(${sq(proje)},${sq(String(x.uid))},NULL,${sq(ts)});\nUPDATE adaylar SET not_=${sq('[Claude] ' + REASON.get(String(x.uid)))} WHERE proje=${sq(proje)} AND uid=${sq(String(x.uid))} AND (not_ IS NULL OR not_ LIKE '[Claude]%');`).join('\n') + '\nCOMMIT;');
+    const rows = await sql(searchSQL({...F, aday:false, kaynak:'', risk:'', y1:'', y2:'', limit:60, offset:0, uids:ok.map(x => String(x.uid))}, FTS).list, true);
+    const order = new Map(ok.map((x, i) => [String(x.uid), i])); rows.sort((a, b) => order.get(a.uid) - order.get(b.uid));
+    RESULTS = rows; SELECTED = null; F.offset = 0;
+    renderResults(rows.length, `Claude'un seçtiği ${rows.length} klip · proje: ${proje} · konu: ${short(konu, 50)}`);
+    st(`${rows.length} klip seçildi ve "${proje}" aday listesine eklendi.`); log(`Claude seçimi: ${rows.length} klip (${proje}).`);
+  } catch(e){ st(askErr(e)); if (!e || e.code !== 'cancelled') log('Claude: ' + askErr(e), true); }
+  finally { $('#aGo').disabled = false; $('#aDur').hidden = true; ASKCTL = null; }
+}
+// ---------- sahneler (storyboard) ----------
+let SC = {proje:'', sahneler:[]}; let SCAND = [];
+const sDir = () => `${ROOT}/projeler/${slug($('#sProje').value.trim() || 'genel')}`;
+const sSt = t => { const el = $('#sSt'); if (el) el.textContent = t; };
+async function sLoad(){
+  const proje = $('#sProje').value.trim() || 'genel'; SC = {proje, sahneler:[]};
+  try { const f = sDir() + '/sahne_panosu.json'; if (await D.fs.exists(f)) SC = JSON.parse(await D.fs.readFile(f, 'utf8')); SC.proje = proje; } catch(e){ sSt('Pano okunamadı: ' + e.message); }
+  SCAND = await sql(`SELECT k.uid,k.baslik,k.yil,k.kaynak,k.sure,k.risk,a.not_ FROM adaylar a JOIN klipler k ON k.uid=a.uid WHERE a.proje=${sq(proje)} ORDER BY a.eklenme;`, true).catch(() => []);
+  sRender(); sSt(`${SC.sahneler.length} sahne, ${SCAND.length} aday klip.`);
+}
+async function sSave(quiet){
+  await D.fs.mkdir(sDir(), {recursive:true});
+  await D.fs.writeFile(sDir() + '/sahne_panosu.json', JSON.stringify(SC, null, 1), 'utf8');
+  if (!quiet) toast('Pano kaydedildi');
+}
+const clipKredi = c => { const a = SCAND.find(x => x.uid === c.uid); return a ? `${a.baslik}${a.yil ? ' (' + a.yil + ')' : ''}, ${a.kaynak}` : (c.baslik || ''); };
+function sRender(){
+  const box = $('#sList');
+  if (!SC.sahneler.length){ box.innerHTML = '<div class="empty">Henüz sahne yok. "Metinden sahne oluştur" ile anlatım metnini yapıştır ya da "Yükle" ile mevcut panoyu aç.</div>'; return; }
+  box.innerHTML = SC.sahneler.map((sc, i) => `<div class="card sc" data-i="${i}">
+    <div class="row" style="justify-content:space-between"><b>Sahne ${esc(sc.id)}</b><span><button data-a="up" title="Yukarı">↑</button><button data-a="down" title="Aşağı">↓</button><button data-a="del" title="Sahneyi sil">Sil</button></span></div>
+    <textarea data-f="metin" rows="3" style="width:100%;box-sizing:border-box" placeholder="Anlatım metni">${esc(sc.metin || '')}</textarea>
+    <div>${(sc.klipler || []).map((c, j) => `<div class="row sclip" data-j="${j}"><span style="flex:1;min-width:160px"><b>${esc(c.baslik || c.uid)}</b></span>
+      <input data-f="bas" value="${esc(c.bas == null ? '' : fmtTime(c.bas))}" placeholder="başl. 0:12" style="width:86px"><input data-f="bit" value="${esc(c.bit == null ? '' : fmtTime(c.bit))}" placeholder="bitiş 0:20" style="width:86px">
+      <input data-f="kredi" value="${esc(c.kredi || '')}" placeholder="kredi satırı" style="flex:2;min-width:160px">
+      <button data-a="cup" title="Yukarı">↑</button><button data-a="cdel" title="Çıkar">×</button></div>`).join('')}</div>
+    <div class="row"><select data-f="ekle"><option value="">+ Aday klip ekle…</option>${SCAND.map(a => `<option value="${esc(a.uid)}">${esc(short(a.baslik, 60))}${a.yil ? ' · ' + a.yil : ''}${a.sure ? ' · ' + esc(a.sure) : ''}</option>`).join('')}</select></div>
+  </div>`).join('');
+}
+function sParse(t){ const v = parseTime(t); return isFinite(v) ? v : null; }
+function sBind(){
+  const L = $('#sList');
+  L.onchange = e => {
+    const card = e.target.closest('.sc'); if (!card) return; const sc = SC.sahneler[+card.dataset.i]; const f = e.target.dataset.f;
+    if (f === 'metin') sc.metin = e.target.value;
+    else if (f === 'ekle' && e.target.value){ const a = SCAND.find(x => x.uid === e.target.value); sc.klipler = sc.klipler || []; sc.klipler.push({uid:a.uid, baslik:a.baslik, bas:0, bit:8, kredi:clipKredi({uid:a.uid})}); sRender(); }
+    else if (e.target.closest('.sclip')){ const c = sc.klipler[+e.target.closest('.sclip').dataset.j]; if (f === 'bas' || f === 'bit'){ c[f] = sParse(e.target.value); e.target.value = c[f] == null ? '' : fmtTime(c[f]); } else if (f === 'kredi') c.kredi = e.target.value; }
+    sSave(true).catch(() => {});
+  };
+  L.onclick = e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return; const card = b.closest('.sc'); const i = +card.dataset.i; const a = b.dataset.a;
+    if (a === 'del') SC.sahneler.splice(i, 1);
+    else if (a === 'up' && i > 0) [SC.sahneler[i - 1], SC.sahneler[i]] = [SC.sahneler[i], SC.sahneler[i - 1]];
+    else if (a === 'down' && i < SC.sahneler.length - 1) [SC.sahneler[i + 1], SC.sahneler[i]] = [SC.sahneler[i], SC.sahneler[i + 1]];
+    else if (a === 'cdel' || a === 'cup'){ const j = +b.closest('.sclip').dataset.j; const k = SC.sahneler[i].klipler; if (a === 'cdel') k.splice(j, 1); else if (j > 0) [k[j - 1], k[j]] = [k[j], k[j - 1]]; }
+    sRender(); sSave(true).catch(() => {});
+  };
+  $('#sYukle').onclick = () => sLoad();
+  $('#sKaydet').onclick = () => sSave().catch(e => toast(e.message));
+  $('#sAc').onclick = () => D.fs.mkdir(sDir(), {recursive:true}).then(() => D.shell.openPath(sDir())).catch(e => toast(e.message));
+  $('#sMetinAc').onclick = () => { $('#sImport').hidden = !$('#sImport').hidden; };
+  $('#sMetinTamam').onclick = async () => {
+    const blocks = $('#sMetin').value.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+    if (!blocks.length){ sSt('Önce metni yapıştır.'); return; }
+    await sLoad();
+    SC.sahneler = blocks.map((b, i) => ({id:'s' + (i + 1), metin:b.replace(/^\*{0,2}\d+\.\s[^\n]*\n/, '').replace(/\*\*/g, '').trim(), klipler:[]}));
+    $('#sImport').hidden = true; sRender(); await sSave(true); sSt(`${SC.sahneler.length} sahne oluşturuldu. Klipleri ekle ya da Claude'a dağıttır.`);
+  };
+  $('#sKurgu').onclick = () => sRenderVideo().catch(e => { sSt('Hata: ' + e.message); log('Kurgu: ' + e.message, true); });
+  $('#sDagit').onclick = () => sDagit();
+}
+async function sDagit(){
+  if (!SC.sahneler.length || !SCAND.length){ sSt('Önce sahneler ve aday klipler olmalı (Ara sekmesinde ★ ya da "Claude\'a sor").'); return; }
+  sSt('Claude klipleri sahnelere dağıtıyor…'); $('#sDagit').disabled = true;
+  try {
+    const sceneTxt = SC.sahneler.map(s => `${s.id}: ${short(s.metin, 400)}`).join('\n');
+    const cand = SCAND.map(a => `${a.uid} | ${a.yil || ''} | ${a.risk || ''} | ${a.sure || ''} | ${short(a.baslik, 80)} | ${short(a.not_, 160)}`).join('\n');
+    const res = await SAMPLE.json(`You assemble a short documentary. For each scene (narration text) choose 1-3 clips from the candidate list that best illustrate it, in playing order. Use only uids from the list. Prefer variety; reuse a clip only when nothing else fits. Do not invent what footage shows; rely on titles and notes. Reply with ONLY a JSON object mapping scene id to an array of uids, e.g. {"s1":["ia:abc"],"s2":[]}.\n\nSCENES:\n${sceneTxt}\n\nCANDIDATES (uid | year | risk | duration | title | note):\n${cand}`, {modelTier:'default'});
+    let n = 0;
+    for (const sc of SC.sahneler){ const arr = Array.isArray(res[sc.id]) ? res[sc.id] : []; for (const u of arr){ const a = SCAND.find(x => x.uid === u); if (!a || (sc.klipler || []).some(c => c.uid === u)) continue; (sc.klipler = sc.klipler || []).push({uid:a.uid, baslik:a.baslik, bas:0, bit:8, kredi:clipKredi({uid:a.uid})}); n++; } }
+    sRender(); await sSave(true); sSt(`${n} klip sahnelere dağıtıldı. Başlangıç ve bitiş saniyelerini kontrol et (varsayılan 0:00-0:08).`);
+  } catch(e){ sSt(askErr(e)); } finally { $('#sDagit').disabled = false; }
+}
+async function sRenderVideo(){
+  await sLoad(); if (!SC.sahneler.length){ sSt('Önce sahne oluştur.'); return; }
+  const chk = await sh('for c in python3 ffmpeg ffprobe; do p=$(command -v $c); echo "$c=${p:-YOK}"; done');
+  const miss = chk.stdout.trim().split('\n').filter(l => l.endsWith('=YOK')).map(l => l.split('=')[0]);
+  if (miss.length){ sSt(`Eksik program: ${miss.join(', ')}. Terminal'de "brew install ffmpeg" (python3 için "xcode-select --install") çalıştırıp tekrar dene.`); return; }
+  const dir = sDir(); const proje = SC.proje; const out = {proje, fps:30, cozunurluk:[1920, 1080], dolgu:'bulanik', sahneler:[]};
+  for (const sc of SC.sahneler){
+    const o = {id:sc.id, metin:sc.metin || '', klipler:[]};
+    for (const ext of ['mp3', 'wav', 'm4a', 'aac', 'flac']) if (await D.fs.exists(`${dir}/ses/${sc.id}.${ext}`)){ o.ses = `ses/${sc.id}.${ext}`; break; }
+    for (const c of (sc.klipler || [])){
+      sSt(`Sahne ${sc.id}: "${short(c.baslik, 40)}" hazırlanıyor (gerekirse indirilir)…`);
+      const [r] = await sql(searchSQL({proje, aday:false, gurultu:true, uids:[c.uid], limit:1}, FTS).list, true); if (!r){ log('Klip bulunamadı: ' + c.uid, true); continue; }
+      const raw = await downloadRaw(r, false, proje); if (!raw){ sSt(`İndirilemedi: ${c.baslik}. Kurgu durdu.`); return; }
+      o.klipler.push({ham:raw.replace(dir + '/', ''), bas:c.bas == null ? 0 : c.bas, bit:c.bit == null ? (c.bas || 0) + 8 : c.bit, kredi:c.kredi || ''});
+    }
+    out.sahneler.push(o);
+  }
+  await D.fs.writeFile(dir + '/sahneler.json', JSON.stringify(out, null, 1), 'utf8');
+  await D.fs.mkdir(ROOT + '/araclar', {recursive:true}); await D.fs.writeFile(ROOT + '/araclar/montaj.py', document.getElementById('montajPy').textContent, 'utf8');
+  sSt('Kurgu yapılıyor… (birkaç dakika sürebilir)'); log('Kurgu başladı: ' + proje);
+  const x = await sh(`python3 ${shq(ROOT + '/araclar/montaj.py')} ${shq(dir)} ${$('#sHizli').checked ? '--hizli' : ''}`, {timeout:3600000});
+  const lines = (x.stdout || '').trim().split('\n'); const last = lines.filter(l => l.startsWith('TAMAM') || l.startsWith('UYARI')).join(' · ');
+  if (x.code !== 0){ sSt('Kurgu hatası: ' + ((x.stderr || x.stdout || '').trim().slice(0, 300))); log('Kurgu hatası: ' + (x.stderr || '').trim().slice(0, 400), true); return; }
+  sSt(last || 'Kurgu bitti.'); log('Kurgu bitti: ' + dir + '/cikti/ilk_kurgu.mp4'); toast('İlk kurgu hazır');
+  D.shell.showItemInFolder(dir + '/cikti/ilk_kurgu.mp4').catch(() => {});
+}
+async function exportCsv(){
+  const s = searchSQL({...F, limit:5000, offset:0}, FTS);
+  const rows = await sql(s.list, true);
+  const cols = ['uid','baslik','yil','tarih','kaynak','koleksiyon','risk','lisans','sure','dil','sayfa_url','medya_url','konular','aday_not','aciklama'];
+  const name = `arama_${(F.q || 'tum').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 30)}_${nowIso().slice(0,16).replace(/[:T]/g, '-')}.csv`;
+  const p = `${ROOT}/disari/${name}`;
+  await D.fs.writeFile(p, toCSV(rows, cols), 'utf8');
+  log(`CSV yazıldı: ${p} (${rows.length} satır)`); toast(`${rows.length} satır dışarı aktarıldı`);
+  D.shell.showItemInFolder(p).catch(() => {});
+}
+
+// ---------- toplama ----------
+async function iaStep(src, cur){
+  const fields = 'identifier,title,description,date,year,language,licenseurl,collection,creator,subject,runtime,downloads';
+  const url = `https://archive.org/services/search/v1/scrape?fields=${fields}&q=${encodeURIComponent(src.q)}&count=1000` + (cur ? `&cursor=${encodeURIComponent(cur)}` : '');
+  const j = await getJSON(url);
+  if (j.error) throw new Error(String(j.error).slice(0, 200));
+  return {rows:(j.items || []).map(it => iaRow(it, src)), next:j.cursor || null, total:j.total == null ? null : +j.total, done:!j.cursor};
+}
+async function commonsStep(src, cur){
+  const st = cur ? JSON.parse(cur) : {i:0, cont:null}; const terms = src.terimler || [];
+  if (st.i >= terms.length) return {rows:[], next:null, total:null, done:true};
+  let url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=320&iiextmetadatafilter=ImageDescription|DateTimeOriginal|LicenseShortName|UsageTerms|LicenseUrl|Artist|Categories&gsrsearch=' + encodeURIComponent('filetype:video ' + terms[st.i]);
+  if (st.cont) for (const [k, v] of Object.entries(st.cont)) url += `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`;
+  let j;
+  try { j = await getJSON(url); } catch(e){ throw e; }
+  if (j.error){ log(`Commons "${terms[st.i]}": ${j.error.info || j.error.code}; sonraki terime geçiliyor`); const nx = {i:st.i + 1, cont:null}; return {rows:[], next:JSON.stringify(nx), total:null, done:nx.i >= terms.length}; }
+  const rows = ((j.query && j.query.pages) || []).filter(p => p.imageinfo).map(commonsRow);
+  const nx = j.continue ? {i:st.i, cont:j.continue} : {i:st.i + 1, cont:null};
+  return {rows, next:JSON.stringify(nx), total:null, done:nx.i >= terms.length};
+}
+async function nasaStep(src, cur){
+  const yNow = new Date().getFullYear(); const st = cur ? JSON.parse(cur) : {y:1920, p:1};
+  if (st.y > yNow) return {rows:[], next:null, total:null, done:true};
+  const j = await getJSON(`https://images-api.nasa.gov/search?media_type=video&year_start=${st.y}&year_end=${st.y}&page=${st.p}&page_size=100`);
+  const c = j.collection || {}; const items = c.items || []; const hits = (c.metadata && c.metadata.total_hits) || 0;
+  const nx = (items.length && st.p * 100 < hits && st.p < 100) ? {y:st.y, p:st.p + 1} : {y:st.y + 1, p:1};
+  return {rows:items.map(nasaRow).filter(r => r.kaynak_id), next:JSON.stringify(nx), total:null, done:nx.y > yNow};
+}
+async function harvest(ids, fresh){
+  if (RUN.on) return; RUN.on = true; RUN.stop = false;
+  $('#bTopla').disabled = true; $('#bDur').disabled = false;
+  try {
+    for (const id of ids){ if (RUN.stop) break; const src = SET.kaynaklar.find(s => s.id === id); if (src) await harvestOne(src, fresh); }
+    $('#runInfo').textContent = 'Arama dizini güncelleniyor…';
+    if (FTS !== 'none') await sql("INSERT INTO klipler_fts(klipler_fts) VALUES('rebuild');");
+    log('Arama dizini güncellendi.');
+  } catch(e){ log('Toplama durdu: ' + e.message, true); }
+  finally {
+    RUN.on = false; $('#bTopla').disabled = false; $('#bDur').disabled = true; $('#runInfo').textContent = '';
+    await refreshStats(); await renderSources(); await fillKaynakFilter(); await runSearch();
+  }
+}
+async function harvestOne(src, fresh){
+  const [st] = await sql(`SELECT * FROM kaynak_durum WHERE anahtar=${sq(src.id)};`, true);
+  if (st && st.durum === 'tamam' && !fresh){ log(`${src.ad}: zaten tamamlanmış. Yeni eklenenler için "Baştan güncelle".`); return; }
+  let cur = (!fresh && st && st.imlec) ? st.imlec : null; let alinan = cur ? (st.alinan || 0) : 0; let total = st ? st.toplam : null;
+  const step = src.tur === 'ia' ? iaStep : src.tur === 'commons' ? commonsStep : nasaStep;
+  log(`${src.ad}: ${cur ? 'kaldığı yerden devam' : 'başlıyor'}.`);
+  let fails = 0;
+  while (!RUN.stop){
+    let r;
+    try { r = await step(src, cur); fails = 0; }
+    catch(e){
+      fails++; log(`${src.ad}: ${e.message} (deneme ${fails}/3)`, true);
+      if (fails >= 3){ await sql(stateSQL(src.id, cur, alinan, total, 'hata', e.message, nowIso())); return; }
+      await sleep(15000 * fails); continue;
+    }
+    if (r.total != null && (total == null || !cur)) total = r.total; // IA imleç modunda total = kalan sayıdır; sadece ilk sayfadan al
+    const ts = nowIso();
+    await sql('BEGIN;\n' + upsertSQL(r.rows, src.id, ts) + '\n' + stateSQL(src.id, r.next, alinan + r.rows.length, r.done ? alinan + r.rows.length : total, r.done ? 'tamam' : 'devam', '', ts) + '\nCOMMIT;');
+    alinan += r.rows.length;
+    $('#runInfo').textContent = `${src.ad}: ${alinan.toLocaleString('tr-TR')}${total ? ' / ' + total.toLocaleString('tr-TR') : ''} kayıt`;
+    renderSourceRow(src.id, alinan, r.done ? alinan : total, r.done ? 'tamam' : 'çalışıyor');
+    if (r.done){ log(`${src.ad}: tamamlandı (${alinan.toLocaleString('tr-TR')} kayıt).`); return; }
+    cur = r.next;
+    await sleep(src.tur === 'nasa' ? 400 : SET.gecikme_ms);
+  }
+  await sql(stateSQL(src.id, cur, alinan, total, 'durdu', '', nowIso()));
+  log(`${src.ad}: durduruldu; kaldığı yerden devam edebilir.`);
+}
+const DURUM_TXT = {tamam:'Tamam', devam:'Yarım kaldı', durdu:'Durduruldu', hata:'Hata', 'çalışıyor':'Çalışıyor'};
+async function renderSources(){
+  const sts = await sql('SELECT * FROM kaynak_durum;', true); const by = Object.fromEntries(sts.map(s => [s.anahtar, s]));
+  $('#tKaynak tbody').innerHTML = SET.kaynaklar.map(s => { const st = by[s.id] || {}; const pct = st.toplam ? Math.min(100, Math.round(100 * st.alinan / st.toplam)) : (st.durum === 'tamam' ? 100 : 0);
+    return `<tr data-id="${esc(s.id)}"><td><input type="checkbox" data-acik="${esc(s.id)}" ${s.acik ? 'checked' : ''} aria-label="Seç"></td>
+    <td><b>${esc(s.ad)}</b></td><td style="font-size:12px;color:var(--mute);max-width:340px">${esc(s.tur === 'ia' ? s.q : s.tur === 'commons' ? (s.terimler || []).join(', ') : 'Tüm videolar, yıl yıl')}</td>
+    <td>${riskTag(s.risk || (s.tur === 'nasa' ? 'yesil' : ''))}${s.tur === 'commons' ? '<span style="font-size:12px;color:var(--mute)">dosyaya göre</span>' : ''}</td>
+    <td class="durum" title="${esc(st.hata || '')}">${esc(DURUM_TXT[st.durum] || 'Başlamadı')}<div class="prog"><i style="width:${pct}%"></i></div></td>
+    <td class="n alinan">${(st.alinan || 0).toLocaleString('tr-TR')}${st.toplam && st.durum !== 'tamam' ? ' / ' + st.toplam.toLocaleString('tr-TR') : ''}</td>
+    <td><button data-fresh="${esc(s.id)}" title="Baştan tekrar çeker; yeni eklenenleri yakalar">Baştan güncelle</button></td></tr>`; }).join('');
+}
+function renderSourceRow(id, alinan, total, durum){
+  const tr = document.querySelector(`#tKaynak tr[data-id="${CSS.escape(id)}"]`); if (!tr) return;
+  tr.querySelector('.alinan').textContent = alinan.toLocaleString('tr-TR') + (total ? ' / ' + total.toLocaleString('tr-TR') : '');
+  const pct = total ? Math.min(100, Math.round(100 * alinan / total)) : (durum === 'tamam' ? 100 : 30);
+  tr.querySelector('.durum').innerHTML = `${esc(DURUM_TXT[durum] || durum)}<div class="prog"><i style="width:${pct}%"></i></div>`;
+}
+
+// ---------- gelen kutusu ----------
+async function scanInbox(quiet){
+  const dir = `${ROOT}/gelen`; let ents = [];
+  try { ents = (await D.fs.readdir(dir)).filter(e => e.isFile && /\.(csv|tsv|txt)$/i.test(e.name)); } catch(e){ log('Gelen klasörü okunamadı: ' + e.message, true); return; }
+  if (!ents.length){ if (!quiet) $('#taraSonuc').textContent = 'Gelen kutusunda yeni dosya yok.'; await exportKnown(); return; }
+  const out = [];
+  for (const e of ents){
+    const p = `${dir}/${e.name}`; const stamp = nowIso().slice(0,19).replace(/[:T]/g, '-');
+    try {
+      const {head, items} = csvObjects(await D.fs.readFile(p, 'utf8'));
+      const isArsiv = /^arsiv/i.test(e.name) || head.includes('arsiv_adi');
+      const isKlip = /^klip/i.test(e.name) || head.includes('sayfa_url');
+      if (!isArsiv && !isKlip) throw new Error('Tanınmayan format: başlık satırında arsiv_adi ya da sayfa_url olmalı.');
+      const bad = []; const stmts = []; const ts = nowIso();
+      if (isArsiv){
+        items.forEach((o, i) => { if (!/^https?:\/\//i.test(o.url || '') || !o.arsiv_adi) bad.push(`satır ${i + 2}: url ya da arsiv_adi eksik`); else stmts.push(arsivUpsertSQL(o, ts)); });
+      } else {
+        const rows = []; items.forEach((o, i) => { try { rows.push(codexKlipRow(o)); } catch(err){ bad.push(`satır ${i + 2}: ${err.message}`); } });
+        if (rows.length) stmts.push(upsertSQL(rows, 'codex', ts, true));
+      }
+      const tur = isArsiv ? 'arsiv' : 'klip'; const ok = isArsiv ? stmts.length : items.length - bad.length;
+      await sql('BEGIN;\n' + stmts.join('\n') + `\nINSERT INTO ithalat_log VALUES(${sq(e.name)},${sq(ts)},${sq(tur)},${ok},${bad.length},${sq(bad.slice(0, 20).join(' | '))});\nCOMMIT;`);
+      if (!isArsiv && ok && FTS !== 'none') await sql("INSERT INTO klipler_fts(klipler_fts) VALUES('rebuild');");
+      await D.fs.rename(p, `${ROOT}/islenen/${stamp}_${e.name}`);
+      if (bad.length) await D.fs.writeFile(`${ROOT}/islenen/${stamp}_${e.name}.uyarilar.txt`, bad.join('\n'), 'utf8');
+      const msg = `${e.name}: ${ok} ${isArsiv ? 'arşiv' : 'klip'} eklendi/güncellendi${bad.length ? `, ${bad.length} satır atlandı` : ''}`;
+      out.push(msg); log(msg);
+    } catch(err){
+      log(`${e.name}: ${err.message}`, true); out.push(`${e.name}: HATA, ${err.message}`);
+      await D.fs.rename(p, `${ROOT}/hatali/${stamp}_${e.name}`).catch(() => {});
+      await D.fs.writeFile(`${ROOT}/hatali/${stamp}_${e.name}.hata.txt`, err.message, 'utf8').catch(() => {});
+    }
+  }
+  $('#taraSonuc').textContent = out.join(' · ');
+  await exportKnown(); await renderArsivler(); await refreshStats(); await fillKaynakFilter();
+}
+async function exportKnown(){
+  const ys = await sql('SELECT arsiv_adi, url, durum FROM yeni_arsivler ORDER BY arsiv_adi;', true);
+  const base = [{arsiv_adi:'Internet Archive (Prelinger, FedFlix, Universal Newsreels ve diğerleri)', url:'https://archive.org/', durum:'katalogda'}, {arsiv_adi:'Wikimedia Commons', url:'https://commons.wikimedia.org/', durum:'katalogda'}, {arsiv_adi:'NASA Image and Video Library', url:'https://images.nasa.gov/', durum:'katalogda'}];
+  await D.fs.writeFile(`${ROOT}/sablonlar/arsiv_bilinenler.csv`, toCSV(base.concat(ys), ['arsiv_adi','url','durum']), 'utf8');
+}
+const AR_DURUM = ['yeni','incelendi','eklenecek','eklendi','reddedildi'];
+async function renderArsivler(){
+  const rows = await sql("SELECT * FROM yeni_arsivler ORDER BY CASE durum WHEN 'yeni' THEN 0 WHEN 'eklenecek' THEN 1 ELSE 2 END, eklenme DESC;", true);
+  $('#tArsiv tbody').innerHTML = rows.length ? rows.map(r => { const u = safeUrl(r.url) || ''; const t = safeUrl(r.toplu_liste_url);
+    return `<tr><td><b>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(r.arsiv_adi)}</a>` : esc(r.arsiv_adi)}</b>${t ? `<br><a href="${esc(t)}" target="_blank" rel="noopener" style="font-size:12px">toplu liste</a>` : ''}</td>
+    <td>${esc([r.ulke, r.dil].filter(Boolean).join(' / '))}</td><td style="font-size:13px">${esc([r.icerik_turu, r.donem, r.tahmini_video_sayisi].filter(Boolean).join(' · '))}</td>
+    <td>${riskTag(normRisk(r.risk) || '')}<div style="font-size:12px;color:var(--mute)">${esc(r.lisans_durumu || '')}</div></td><td>${esc(r.erisim_yontemi || '')}</td>
+    <td style="font-size:13px;color:var(--mute);max-width:280px">${esc(r.notlar || '')}</td>
+    <td><select data-url="${esc(r.url)}" aria-label="Durum">${AR_DURUM.map(d => `<option ${d === r.durum ? 'selected' : ''}>${d}</option>`).join('')}</select></td></tr>`; }).join('')
+    : '<tr><td colspan="7" style="color:var(--mute)">Henüz keşfedilen arşiv yok. Codex\'in ilk <code>arsiv_*.csv</code> dosyası geldiğinde burada listelenir.</td></tr>';
+}
+
+// ---------- olaylar ----------
+function bind(){
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v)); });
+  claude.use('sample').then(sm => { if (!sm) return; SAMPLE = sm; $('#ask').hidden = false; $('#sDagit').hidden = false; $('#aGo').onclick = () => askClaude(); $('#aDur').onclick = () => ASKCTL && ASKCTL.abort(); }).catch(() => {});
+  sBind();
+  $('#fForm').onsubmit = e => { e.preventDefault(); readForm(); F.offset = 0; runSearch(); };
+  ['#fKaynak', '#fRisk', '#fAday', '#fGur'].forEach(s => $(s).onchange = () => { readForm(); F.offset = 0; runSearch(); });
+  $('#bCsv').onclick = () => { readForm(); exportCsv().catch(e => log('CSV: ' + e.message, true)); };
+  $('#pager').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; F.offset = Math.max(0, F.offset + (+b.dataset.p) * F.limit); runSearch(); window.scrollTo({top:0}); };
+  $('#grid').onclick = e => { const st = e.target.closest('[data-star]'); if (st){ e.stopPropagation(); toggleAday(RESULTS[+st.dataset.star]); return; } const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); };
+  $('#grid').onkeydown = e => { if (e.key === 'Enter'){ const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); } };
+  $('#bTopla').onclick = () => harvest(SET.kaynaklar.filter(s => s.acik).map(s => s.id), false);
+  $('#bDur').onclick = () => { RUN.stop = true; $('#runInfo').textContent = 'Bu sayfa bitince duracak…'; };
+  $('#tKaynak').onchange = async e => { const id = e.target.dataset.acik; if (!id) return; const s = SET.kaynaklar.find(x => x.id === id); s.acik = e.target.checked; await saveSettings(); };
+  $('#tKaynak').onclick = e => { const id = e.target.dataset && e.target.dataset.fresh; if (id) harvest([id], true); };
+  $('#fYeni').onsubmit = async e => { e.preventDefault(); const ad = $('#yAd').value.trim(), q = $('#ySorgu').value.trim(); if (!ad || !q) return; SET.kaynaklar.push({id:'ia-ozel-' + fnv(q), tur:'ia', ad, q, risk:$('#yRisk').value, acik:true}); await saveSettings(); await renderSources(); e.target.reset(); toast('Kaynak eklendi'); };
+  $('#bTara').onclick = () => scanInbox(false);
+  $('#bGelenAc').onclick = () => D.shell.openPath(ROOT + '/gelen').catch(e => toast(e.message));
+  $('#bSablonAc').onclick = () => D.shell.openPath(ROOT + '/sablonlar').catch(e => toast(e.message));
+  $('#tArsiv').onchange = async e => { const u = e.target.dataset.url; if (!u) return; await sql(`UPDATE yeni_arsivler SET durum=${sq(e.target.value)} WHERE url=${sq(u)};`); await refreshStats(); };
+}
+function drawIcon(){
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#d6311f'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#151515'; g.beginPath(); g.arc(128, 128, 92, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#d6311f'; for (let i = 0; i < 6; i++){ const a = i * Math.PI / 3; g.beginPath(); g.arc(128 + Math.cos(a) * 52, 128 + Math.sin(a) * 52, 20, 0, Math.PI * 2); g.fill(); }
+  g.beginPath(); g.arc(128, 128, 12, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; for (let i = 0; i < 8; i++){ g.fillRect(14 + i * 30, 10, 16, 10); g.fillRect(14 + i * 30, 236, 16, 10); }
+  return c.toDataURL('image/png');
+}
+
+async function start(){
+  D = await claude.use('desktop');
+  if (!D || !D.fs){
+    const st = D && D.install ? await D.install.state().catch(() => 'unavailable') : 'unavailable';
+    if (st === 'available'){ $('#gateMsg').textContent = 'Bu uygulama arşivleri bilgisayarına indirip kataloglar; bunun için Mac uygulaması olarak kurulması gerekiyor.'; const b = $('#gateBtn'); b.hidden = false; b.textContent = 'Mac uygulaması olarak kur'; b.onclick = () => D.install.request().catch(e => toast(e.message)); }
+    else $('#gateMsg').textContent = st === 'installed' ? 'Uygulama bu bilgisayarda kurulu. Dock\'tan ya da Uygulamalar klasöründen "Arşiv Avcısı"nı aç.' : 'Bu sayfa yalnızca masaüstü uygulaması olarak çalışır. Claude masaüstü uygulamasında bu artifact\'in menüsünden "Install as app" ile kurabilirsin.';
+    return;
+  }
+  D.app.dock.setIcon(drawIcon()).catch(() => {});
+  D.window.setOptions({titleBarStyle:'hiddenInset', dragHeight:44, width:1320, height:860, minWidth:760, minHeight:560}).catch(() => {});
+  const go = async () => { $('#gate').hidden = true; $('#app').hidden = false; bind(); try { await boot(); } catch(e){ log('Başlatma hatası: ' + e.message, true); toast(e.message); } };
+  const ps = await D.permissions.state('full-access').catch(() => 'unavailable');
+  if (ps === 'granted') return go();
+  $('#gateMsg').textContent = ps === 'denied' ? 'Dosya ve komut erişimi kapalı. Uygulama, arşiv kataloğunu ~/ArsivAvcisi klasörüne yazmak ve curl/sqlite çalıştırmak için bu izne ihtiyaç duyuyor.' : 'İlk açılış: uygulama ~/ArsivAvcisi klasörünü oluşturacak ve arşiv listelerini curl ile çekecek. Bunun için "tam erişim" izni isteyecek.';
+  const b = $('#gateBtn'); b.hidden = false; b.textContent = ps === 'denied' ? 'İzin ayarlarını aç' : 'İzin ver ve başlat';
+  b.onclick = async () => {
+    try {
+      if (ps === 'denied'){ await D.permissions.manage(); }
+      const r = await D.permissions.request(['full-access']);
+      if (r['full-access'] === 'granted') go(); else $('#gateMsg').textContent = 'İzin verilmedi. Uygulama bu izin olmadan katalog oluşturamaz.';
+    } catch(e){ $('#gateMsg').textContent = 'İzin istenemedi: ' + e.message; }
+  };
+}
+start();
+}
+</script>
+</body>
+</html>

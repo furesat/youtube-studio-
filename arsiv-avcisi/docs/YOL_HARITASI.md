@@ -11,6 +11,8 @@
 - [x] İlk konu: Plowshare (metin ve sahne planı hazır)
 
 - [x] Europeana (açık lisanslı videolar, tüm diller; ücretsiz API anahtarı gerekir) ve Library of Congress toplayıcıları eklendi. Yanıt biçimleri belgeden yazıldı, gerçek ağda denenmedi
+- [x] Wellcome Collection (anahtarsız) ve NARA (ücretsiz anahtar, `x-api-key`) toplayıcıları eklendi; yanıt biçimleri denenmedi. Wellcome videoları IIIF olduğundan doğrudan indirme adresi yok, kesme elle yapılır
+- [ ] TIB AV-Portal (OAI-PMH uç noktası doğrulanmadan eklenmedi), DDB (önce Europeana'ya bak)
 
 ## Henüz gerçek koşulda denenmedi (Mac'te ilk deneme gerekir)
 - Sahneler sekmesi uçtan uca, parça indirme/kesme, "Claude'a sor" akışı, MCP'nin ChatGPT/Claude Desktop ile bağlanması

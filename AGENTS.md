@@ -59,3 +59,4 @@ Her önemli değişiklikten sonra commit at: araştırma, senaryo, sahne planı,
 - Düzenlenebilir Kdenlive projesi (v1) → `EDITING_KDENLIVE.md`
 - Sıradaki: **002 Lale çılgınlığı** araştırması → `ROADMAP.md`
 - Göbeklitepe pilotu (60 sn, ses yok) → `engine/examples/pilot_gobeklitepe/`
+- **Yan proje (Fasulye'den ayrı, kullanıcı kararıyla):** `arsiv-avcisi/` gerçek arşiv görüntüsüyle çok kanallı video hattı (Mac uygulaması, katalog, MCP, montaj). Fasulye kararları değişmedi. Başlangıç: `arsiv-avcisi/README.md`, kararlar: `arsiv-avcisi/docs/KARARLAR.md`

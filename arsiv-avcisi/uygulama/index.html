@@ -88,6 +88,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;min-width:90px;margin-top:5px}
 .prog i{display:block;height:100%;background:var(--red)}
 .card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel);margin-bottom:16px}
+.tmsg{border-left:4px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tmsg b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.tmsg.sen{border-color:#8a8a85}.tmsg.claude{border-color:#d97757}.tmsg.chatgpt{border-color:#10a37f}.tmsg.not{border-color:#c9a227;font-size:14px}
+.tmsg.claude b{color:#d97757}.tmsg.chatgpt b{color:#10a37f}
+#tLog{max-height:52vh;overflow:auto;padding-right:4px}
 .card h3{margin:0 0 6px;font-size:16px}
 .card p{margin:0 0 10px;color:var(--mute);font-size:14px;max-width:75ch}
 .form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 130px auto;gap:8px}
@@ -120,6 +125,7 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
   <nav role="tablist">
     <button role="tab" data-v="ara" aria-selected="true">Ara</button>
     <button role="tab" data-v="sahne" aria-selected="false">Sahneler</button>
+    <button role="tab" data-v="tartisma" aria-selected="false">Tartışma</button>
     <button role="tab" data-v="kaynak" aria-selected="false">Kaynaklar</button>
     <button role="tab" data-v="gelen" aria-selected="false">Gelen kutusu</button>
     <button role="tab" data-v="kayit" aria-selected="false">Kayıt</button>
@@ -209,6 +215,20 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
     </div>
     <div id="sList"></div>
     <div class="card"><h3>Ses dosyaları</h3><p style="font-size:13px;color:var(--mute)">Her sahnenin sesini <code>~/ArsivAvcisi/projeler/&lt;proje&gt;/ses/&lt;sahne-kodu&gt;.mp3</code> adıyla koy (örnek <code>s1.mp3</code>). Ses varsa sahne süresi sesten alınır, yoksa metinden tahmin edilir. İsteğe bağlı fon müziği için sahneler.json içinde "muzik" alanı kullanılır.</p></div>
+  </section>
+
+  <section class="view" id="v-tartisma">
+    <div class="card">
+      <h3>Tartışma odası</h3>
+      <p>Sen, Claude ve ChatGPT aynı odada. Konu yaz, istediğin kişiye cevaplat ya da ikisini birbirine cevap verdir. Claude normal Claude limitinden, ChatGPT Codex ile ChatGPT limitinden yer (Ara sekmesindeki kurulum).</p>
+      <div class="row"><select id="tOda" aria-label="Oda"></select><input id="tYeni" placeholder="Yeni oda adı" style="width:170px"><button id="tYeniGo" type="button">Oda aç</button><button id="tDisa" type="button">Dışa aktar (.md)</button></div>
+      <details style="margin-top:10px"><summary>Bağlam (odadaki herkes bunu bilir)</summary><textarea id="tBaglam" rows="6" style="width:100%;margin-top:8px"></textarea><div class="row"><button id="tBaglamYukle" type="button">Depodaki kanal fikirlerini yükle</button><button id="tBaglamKaydet" type="button">Bağlamı kaydet</button></div></details>
+    </div>
+    <div class="card"><div id="tLog" aria-live="polite"></div><div class="pdurum" id="tSt"></div>
+      <textarea id="tMsg" rows="3" style="width:100%;margin-top:10px" placeholder="Konu ya da mesaj yaz… (boş bırakıp sadece cevaplat da diyebilirsin)"></textarea>
+      <div class="row"><button id="tSen" type="button">Sadece gönder</button><button class="main" id="tC" type="button">Claude cevapla</button><button class="main" id="tG" type="button" style="background:#10a37f;border-color:#10a37f">ChatGPT cevapla</button><button id="tIkisi" type="button">İkisi de cevaplasın</button>
+        <label style="align-self:center;font-size:13px;color:var(--mute)">Karşılıklı <select id="tTur"><option>2</option><option selected>4</option><option>6</option></select> mesaj</label><button id="tKars" type="button">Birbirlerine cevap versinler</button><button id="tDur" type="button" hidden>Durdur</button><button id="tOzet" type="button">Özetle: artı/eksi/karar</button></div>
+    </div>
   </section>
 
   <section class="view" id="v-kayit">
@@ -894,6 +914,7 @@ async function boot(){
   await loadSettings();
   $('#eKey').value = SET.europeana_key || ''; $('#nKey').value = SET.nara_key || ''; $('#aMotor').value = SET.motor || 'claude';
   await templates();
+  try { await D.fs.mkdir(ROOT + '/tartisma', {recursive:true}); await tYukle(T.oda); } catch(e){ log('Tartışma odası: ' + e.message, true); }
   log(`Hazır. Arama motoru: ${FTS}. Klasör: ${ROOT}`);
   await refreshStats(); renderSources(); await fillKaynakFilter(); await renderArsivler();
   await scanInbox(true);
@@ -1471,6 +1492,89 @@ async function renderArsivler(){
     : '<tr><td colspan="7" style="color:var(--mute)">Henüz keşfedilen arşiv yok. Codex\'in ilk <code>arsiv_*.csv</code> dosyası geldiğinde burada listelenir.</td></tr>';
 }
 
+// ---------- tartışma odası ----------
+const T = {oda:'kanal-fikirleri', mesajlar:[], baglam:'', stop:false, busy:false};
+const T_AD = {sen:'Furkan', claude:'Claude', chatgpt:'ChatGPT', not:'Not'};
+const T_BAGLAM_YEDEK = `Proje: gerçek arşiv görüntüsüyle (kamu malı/serbest) kısa hikâye YouTube videoları. Görüntü gerçek arşiv, anlatım yapay zekâ sesi. Birden çok kanal planlanıyor; ana ses İngilizce, ek ses dilleri Almanca, Norveççe, İsveççe (TR, FR olabilir). Arşiv taraması her dilde. Fasulye kanalı ayrı kalır.
+Kanal taslakları: Atom ve Soğuk Savaş; Uzay ve mühendislik; Felaketler ve garip olaylar; Tıp, psikoloji ve garip bilim; Geçmişin hayal ettiği gelecek; Avrupa yerel tarihi (DE/NO/SV).
+Açık soru: kanallar konuya mı dile mi göre ayrılsın (öneri: konuya göre, her kanalda çoklu ses dili). Kaygılar: YouTube tekrar/şablon üretilmiş içerik kuralı kanal düzeyinde, telif/Content ID riski, her kanalın ayrı kimliği olmalı.`;
+const tPath = o => `${ROOT}/tartisma/${slug(o)}.json`;
+async function tDepoBaglam(){
+  let out = '';
+  for (const f of ['KANAL_FIKIRLERI.md', 'KARARLAR.md']){
+    try { out += `\n\n# ${f}\n` + (await D.fs.readFile(`${HOME}/youtube-studio-/arsiv-avcisi/docs/${f}`, 'utf8')).slice(0, 5000); } catch(e){}
+  }
+  return out.trim();
+}
+async function tOdalar(){
+  let list = []; try { list = (await D.fs.readdir(ROOT + '/tartisma')).filter(e => e.isFile && /\.json$/.test(e.name)).map(e => e.name.replace(/\.json$/, '')); } catch(e){}
+  if (!list.includes(T.oda)) list.unshift(T.oda);
+  $('#tOda').innerHTML = list.map(o => `<option value="${esc(o)}"${o === T.oda ? ' selected' : ''}>${esc(o)}</option>`).join('');
+}
+async function tYukle(oda){
+  T.oda = oda; let j = null;
+  try { j = JSON.parse(await D.fs.readFile(tPath(oda), 'utf8')); } catch(e){}
+  T.mesajlar = (j && j.mesajlar) || [];
+  T.baglam = (j && j.baglam) || ((await tDepoBaglam()) || T_BAGLAM_YEDEK);
+  $('#tBaglam').value = T.baglam; await tOdalar(); tCiz();
+}
+async function tKaydet(){ await D.fs.writeFile(tPath(T.oda), JSON.stringify({oda:T.oda, baglam:T.baglam, mesajlar:T.mesajlar}, null, 1), 'utf8'); }
+function tCiz(){
+  const box = $('#tLog'); box.innerHTML = '';
+  if (!T.mesajlar.length){ const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'Henüz mesaj yok. Bir konu yaz ve birine cevaplat.'; box.appendChild(d); }
+  for (const m of T.mesajlar){
+    const d = document.createElement('div'); d.className = 'tmsg ' + m.kim;
+    const b = document.createElement('b'); b.textContent = T_AD[m.kim] || m.kim; d.appendChild(b);
+    d.appendChild(document.createTextNode(m.metin)); box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+async function tEkle(kim, metin){ T.mesajlar.push({kim, metin, zaman:nowIso()}); tCiz(); await tKaydet(); }
+function tPrompt(kim, ozet){
+  const gecmis = T.mesajlar.slice(-30).map(m => `${T_AD[m.kim] || m.kim}: ${m.metin}`).join('\n\n');
+  const rol = kim === 'claude' ? 'Claude' : 'ChatGPT'; const diger = kim === 'claude' ? 'ChatGPT' : 'Claude';
+  if (ozet) return `You are a neutral note-taker for a planning discussion between Furkan, Claude and ChatGPT about YouTube channels and video ideas built from real archive footage.\n\nBackground:\n${T.baglam}\n\nDiscussion:\n${gecmis}\n\nWrite a concise summary IN TURKISH with these parts: 1) Konular ve seçenekler, 2) Her seçenek için artılar ve eksiler (kim ne dedi), 3) Anlaşılan noktalar, 4) Ayrışan görüşler, 5) Önerilen sonraki adım. Plain text, no markdown tables.\nReturn ONLY JSON: {"cevap": "..."}`;
+  return `You are ${rol}, one of three participants (Furkan the owner, ${rol}, ${diger}) in a live planning discussion about YouTube channels and video ideas built from REAL archive footage (public domain / free licenses) with AI voice-over in several languages.\n\nBackground:\n${T.baglam}\n\nDiscussion so far:\n${gecmis || '(empty)'}\n\nWrite your next message IN TURKISH. Rules: be concrete and honest, name real pros AND cons, disagree with ${diger} or Furkan when you think they are wrong and say why, do not flatter, do not repeat points already made, max about 150 words, no markdown headings. If Furkan just asked something, answer him first. If ${diger} spoke last, respond to their specific points. Practical limits you must respect: YouTube repetitive/templated content policy is per channel, copyright/Content ID risks, the owner works alone with these tools.\nReturn ONLY JSON: {"cevap": "..."}`;
+}
+async function tSor(kim, ozet){
+  const motor = kim === 'chatgpt' ? 'chatgpt' : 'claude';
+  $('#tSt').textContent = ozet ? 'Özet hazırlanıyor…' : `${T_AD[kim]} yazıyor…`;
+  try {
+    const pr = tPrompt(ozet ? 'claude' : kim, ozet);
+    const r = motor === 'chatgpt' ? await codexJson(pr) : await (async () => { if (!SAMPLE) throw {code:'not_granted', message:'Claude izni yok'}; return SAMPLE.json(pr, {modelTier:'default'}); })();
+    const txt = String((r && (r.cevap || r.answer || r.text)) || (typeof r === 'string' ? r : '')).trim();
+    if (!txt) throw {code:'invalid_json', message:'boş cevap'};
+    await tEkle(ozet ? 'not' : kim, txt); return true;
+  } catch(e){ await tEkle('not', `${T_AD[kim] || kim} cevap veremedi: ${askErr(e)}`); return false; }
+}
+async function tKos(fn){
+  if (T.busy) return; T.busy = true; T.stop = false; $('#tDur').hidden = false;
+  document.querySelectorAll('#v-tartisma .row button').forEach(b => { if (b.id !== 'tDur') b.disabled = true; });
+  try { await fn(); } finally { T.busy = false; $('#tDur').hidden = true; $('#tSt').textContent = ''; document.querySelectorAll('#v-tartisma .row button').forEach(b => b.disabled = false); }
+}
+async function tKullanici(){ const v = $('#tMsg').value.trim(); if (v){ await tEkle('sen', v); $('#tMsg').value = ''; } }
+function tBind(){
+  $('#tOda').onchange = e => tYukle(e.target.value);
+  $('#tYeniGo').onclick = async () => { const a = $('#tYeni').value.trim(); if (!a) return; $('#tYeni').value = ''; await tYukle(a); await tKaydet(); await tOdalar(); };
+  $('#tBaglamKaydet').onclick = async () => { T.baglam = $('#tBaglam').value; await tKaydet(); toast('Bağlam kaydedildi'); };
+  $('#tBaglamYukle').onclick = async () => { const b = await tDepoBaglam(); if (!b){ toast('Depo klasörü bulunamadı (~/youtube-studio-). Yedek bağlam kullanılıyor.'); $('#tBaglam').value = T_BAGLAM_YEDEK; } else $('#tBaglam').value = b; T.baglam = $('#tBaglam').value; await tKaydet(); };
+  $('#tSen').onclick = () => tKos(tKullanici);
+  $('#tC').onclick = () => tKos(async () => { await tKullanici(); await tSor('claude'); });
+  $('#tG').onclick = () => tKos(async () => { await tKullanici(); await tSor('chatgpt'); });
+  $('#tIkisi').onclick = () => tKos(async () => { await tKullanici(); await tSor('claude'); if (!T.stop) await tSor('chatgpt'); });
+  $('#tKars').onclick = () => tKos(async () => {
+    await tKullanici(); const n = +$('#tTur').value || 4;
+    const son = [...T.mesajlar].reverse().find(m => m.kim === 'claude' || m.kim === 'chatgpt'); let sira = son && son.kim === 'claude' ? 'chatgpt' : 'claude';
+    for (let i = 0; i < n && !T.stop; i++){ const ok = await tSor(sira); if (!ok) break; sira = sira === 'claude' ? 'chatgpt' : 'claude'; }
+  });
+  $('#tDur').onclick = () => { T.stop = true; $('#tSt').textContent = 'Bu mesajdan sonra duracak…'; };
+  $('#tOzet').onclick = () => tKos(async () => { if (T.mesajlar.length < 2){ toast('Önce biraz tartışın'); return; } await tSor('claude', true); });
+  $('#tDisa').onclick = async () => {
+    const md = `# Tartışma: ${T.oda}\n\nBağlam:\n\n${T.baglam}\n\n---\n\n` + T.mesajlar.map(m => `**${T_AD[m.kim] || m.kim}** (${(m.zaman || '').slice(0, 16)}):\n\n${m.metin}\n`).join('\n');
+    const f = `${ROOT}/tartisma/${slug(T.oda)}.md`; await D.fs.writeFile(f, md, 'utf8'); D.shell.showItemInFolder(f).catch(() => {}); toast('Dışa aktarıldı');
+  };
+}
+
 // ---------- olaylar ----------
 function bind(){
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v)); });
@@ -1483,6 +1587,7 @@ function bind(){
   $('#pager').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; F.offset = Math.max(0, F.offset + (+b.dataset.p) * F.limit); runSearch(); window.scrollTo({top:0}); };
   $('#grid').onclick = e => { const st = e.target.closest('[data-star]'); if (st){ e.stopPropagation(); toggleAday(RESULTS[+st.dataset.star]); return; } const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); };
   $('#grid').onkeydown = e => { if (e.key === 'Enter'){ const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); } };
+  tBind();
   $('#aMotor').onchange = async () => { SET.motor = $('#aMotor').value; await saveSettings(); };
   $('#bTopla').onclick = () => harvest(SET.kaynaklar.filter(s => s.acik).map(s => s.id), false);
   $('#bDur').onclick = () => { RUN.stop = true; $('#runInfo').textContent = 'Bu sayfa bitince duracak…'; };

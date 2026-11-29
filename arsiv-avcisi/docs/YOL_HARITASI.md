@@ -16,6 +16,7 @@
 
 - [!] Library of Congress toplayıcısı koddan çıkarıldı kaynak listesinden: loc.gov Cloudflare doğrulaması (HTTP 403 "Just a moment") ile betik erişimini engelliyor, aşılmaz. Kayıtların bir kısmı Internet Archive ve Commons'ta zaten var
 - [x] "Motor" seçimi: Claude (sample) ya da ChatGPT (`codex exec`, ChatGPT hesabıyla giriş; ücretli API yok). Codex aracı kurulu olmalı: `npm i -g @openai/codex`, `codex login`. Denenmedi
+- [x] Tartışma odası sekmesi: Furkan + Claude + ChatGPT (Codex) aynı odada; tek tek ya da birbirlerine cevap verdirerek; artı/eksi özeti; odalar `~/ArsivAvcisi/tartisma/` altında .json, dışa aktarma .md. Denenmedi
 
 ## Henüz gerçek koşulda denenmedi (Mac'te ilk deneme gerekir)
 - Sahneler sekmesi uçtan uca, parça indirme/kesme, "Claude'a sor" akışı, MCP'nin ChatGPT/Claude Desktop ile bağlanması

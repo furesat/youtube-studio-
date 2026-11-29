@@ -161,6 +161,10 @@ code{font-size:13px;overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;
       <p>Seçili kaynakların tüm video listesini çeker; video indirmez. Kaldığı yerden devam eder. Claude limitinden yemez.</p>
       <div class="row"><button class="main" id="bTopla">Seçilileri topla</button><button id="bDur" disabled>Durdur</button><span id="runInfo" style="align-self:center;color:var(--mute);font-size:14px"></span></div>
     </div>
+    <div class="card"><h3>Europeana API anahtarı</h3><p>Europeana kaynağı için ücretsiz anahtar gerekir (pro.europeana.eu/page/get-api). Anahtar yalnızca bu bilgisayarda, ayarlar dosyasında durur.</p>
+      <div class="row"><input id="eKey" type="password" placeholder="Anahtar" autocomplete="off" style="min-width:260px"><button id="eKeyKaydet">Kaydet</button></div>
+      <h3 style="margin-top:14px">NARA API anahtarı</h3><p>US National Archives kaynağı için ücretsiz anahtar gerekir (Catalog_API@nara.gov adresine e-postayla istenir).</p>
+      <div class="row"><input id="nKey" type="password" placeholder="Anahtar" autocomplete="off" style="min-width:260px"><button id="nKeyKaydet">Kaydet</button></div></div>
     <div class="scroll"><table id="tKaynak"><thead><tr><th></th><th>Kaynak</th><th>Sorgu</th><th>Varsayılan risk</th><th>Durum</th><th class="n">Alınan</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="card" style="margin-top:18px">
       <h3>Yeni Internet Archive kaynağı ekle</h3>
@@ -543,7 +547,11 @@ const DEFAULT_SOURCES = [
   {id:'ia-soviet', tur:'ia', ad:'Sovyet ve Rus arşiv videoları (IA)', q:'mediatype:movies AND (subject:soviet OR subject:ussr OR subject:"soviet union" OR language:rus OR language:russian) AND year:[1890 TO 1991]', risk:'sari', acik:false},
   {id:'ia-pd-genel', tur:'ia', ad:'IA: kamu malı etiketli tüm videolar', q:'mediatype:movies AND licenseurl:*publicdomain*', risk:'sari', acik:false},
   {id:'commons', tur:'commons', ad:'Wikimedia Commons videoları', terimler:['newsreel','archival footage','documentary film','silent film','1910s','1920s','1930s','1940s','1950s','1960s','Wochenschau','actualités','кинохроника','Soviet','NASA'], acik:true},
-  {id:'nasa', tur:'nasa', ad:'NASA Image and Video Library', acik:true}
+  {id:'nasa', tur:'nasa', ad:'NASA Image and Video Library', acik:true},
+  {id:'loc', tur:'loc', ad:'Library of Congress: National Screening Room', acik:true},
+  {id:'wellcome', tur:'wellcome', ad:'Wellcome Collection: videolar (tıp, bilim)', acik:false},
+  {id:'nara', tur:'nara', ad:'US National Archives: hareketli görüntüler', risk:'sari', acik:false},
+  {id:'europeana', tur:'europeana', ad:'Europeana: açık lisanslı videolar (tüm diller)', acik:false}
 ];
 const arr = v => v == null ? [] : Array.isArray(v) ? v : [v];
 const first = v => { const a = arr(v); return a.length ? a[0] : ''; };
@@ -623,6 +631,52 @@ function nasaRow(it){
     yazar:d.center || '', konular:clip((d.keywords || []).join(', '), 600), sayfa_url:'https://images.nasa.gov/details/' + encodeURIComponent(d.nasa_id),
     kucuk_resim:th, medya_url:it.href || '', indirme_sayisi:null};
 }
+function rightsRisk(r){
+  const x = String(r || '').toLowerCase();
+  if (/public-?domain|\/zero\/|\/mark\/|\/pdm\/|cc0/.test(x)) return 'yesil';
+  if (/creativecommons\.org\/licenses\/by(-sa)?\//.test(x)) return 'sari';
+  return 'kirmizi';
+}
+function europeanaRow(it){
+  const f = a => arr(a)[0] || '';
+  const rights = f(it.rights); const id = String(it.id || '');
+  return {uid:'europeana:' + id, kaynak:'Europeana', kaynak_id:id, koleksiyon:f(it.dataProvider), baslik:clean(f(it.title)) || id,
+    aciklama:clip(clean(f(it.dcDescription)), 2000), tarih:f(it.year), yil:toYear(f(it.year)), dil:f(it.language), ulke:f(it.country),
+    sure:'', sure_sn:null, lisans:rights.replace(/^https?:\/\/(www\.)?/, ''), lisans_url:rights, risk:rightsRisk(rights),
+    yazar:clip(f(it.dcCreator), 300), konular:'', sayfa_url:it.guid || ('https://www.europeana.eu/item' + id), kucuk_resim:f(it.edmPreview),
+    medya_url:f(it.edmIsShownBy), indirme_sayisi:null};
+}
+function locRow(it){
+  const f = a => arr(a)[0] || ''; const url = String(it.id || it.url || '').replace(/^http:/, 'https:');
+  const rights = clean(f(it.rights_advisory) || f(it.rights) || '');
+  return {uid:'loc:' + url.replace(/^https:\/\/www\.loc\.gov\//, '').replace(/[\/?#]+$/, ''), kaynak:'Library of Congress', kaynak_id:url, koleksiyon:'National Screening Room',
+    baslik:clean(it.title), aciklama:clip(clean(arr(it.description).join(' ')), 2000), tarih:f(it.date), yil:toYear(it.date), dil:f(it.language), ulke:'ABD',
+    sure:'', sure_sn:null, lisans:clip(rights, 200) || 'LoC hak beyanı: kayıtta bak', lisans_url:url, risk:/no known|public domain|no copyright/i.test(rights) ? 'yesil' : 'sari',
+    yazar:clip(f(it.contributor), 300), konular:clip(arr(it.subject).join(', '), 600), sayfa_url:url, kucuk_resim:f(it.image_url), medya_url:'', indirme_sayisi:null};
+}
+function wellcomeRow(it){
+  const loc = (it.items || []).flatMap(i => i.locations || []).find(l => l.license) || {}; const lic = loc.license || {};
+  const lurl = lic.url || ''; const lid = String(lic.id || '').toLowerCase();
+  const risk = lid === 'pdm' || lid === 'cc-0' ? 'yesil' : lid === 'cc-by' || lid === 'cc-by-sa' ? 'sari' : rightsRisk(lurl);
+  const date = ((it.production || [])[0] || {}).dates; const dl = date && date[0] && date[0].label || '';
+  const c0 = ((it.contributors || [])[0] || {}).agent;
+  return {uid:'wellcome:' + it.id, kaynak:'Wellcome Collection', kaynak_id:it.id, koleksiyon:'', baslik:clean(it.title) || it.id,
+    aciklama:clip(clean(it.description || ''), 2000), tarih:dl, yil:toYear(dl), dil:(it.languages || []).map(l => l.label).join(', '), ulke:'',
+    sure:'', sure_sn:null, lisans:lic.label || lid, lisans_url:lurl, risk, yazar:clip((c0 && c0.label) || '', 300),
+    konular:clip((it.subjects || []).map(x => x.label).join(', '), 600), sayfa_url:'https://wellcomecollection.org/works/' + it.id,
+    kucuk_resim:(it.thumbnail || {}).url || '', medya_url:'', indirme_sayisi:null};
+}
+function naraRow(h){
+  const r = ((h._source || h).record) || h; const naId = String(r.naId || h._id || '');
+  const objs = arr(r.digitalObjects); const vid = objs.find(o => /video|mp4|mpeg|mov/i.test((o.objectType || '') + (o.objectUrl || ''))) || {};
+  const ur = clean(arr(r.useRestriction).map(x => x.status || x).join(', ') || '');
+  const dt = r.productionDates && r.productionDates[0] && (r.productionDates[0].logicalDate || r.productionDates[0].year) || '';
+  return {uid:'nara:' + naId, kaynak:'US National Archives', kaynak_id:naId, koleksiyon:clean(((arr(r.ancestors).slice(-1)[0]) || {}).title || ''), baslik:clean(r.title) || naId,
+    aciklama:clip(clean(r.scopeAndContentNote || r.description || ''), 2000), tarih:String(dt), yil:toYear(dt), dil:'', ulke:'ABD',
+    sure:'', sure_sn:null, lisans:ur ? 'NARA kullanım kısıtı: ' + ur : 'ABD federal kaydı (bağış eserler hariç)', lisans_url:'https://catalog.archives.gov/id/' + naId,
+    risk:/restrict/i.test(ur) && !/undetermined|none/i.test(ur) ? 'kirmizi' : 'sari', yazar:'', konular:'', sayfa_url:'https://catalog.archives.gov/id/' + naId,
+    kucuk_resim:(objs[0] || {}).thumbnailUrl || '', medya_url:vid.objectUrl || '', indirme_sayisi:null};
+}
 function hostOf(u){ try { return new URL(u).hostname.replace(/^www\./, ''); } catch(e){ return ''; } }
 function uidFromUrl(u){
   u = String(u || '').trim(); let m;
@@ -630,6 +684,8 @@ function uidFromUrl(u){
   if ((m = u.match(/archive\.org\/(?:details|download|embed)\/([^\/?#]+)/))) return 'ia:' + dec(m[1]);
   if ((m = u.match(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/))) return 'commons:' + dec(m[1]).replace(/_/g, ' ');
   if ((m = u.match(/images\.nasa\.gov\/details\/([^?#\/]+)/))) return 'nasa:' + dec(m[1]);
+  if ((m = u.match(/europeana\.eu\/[a-z]{2}\/item(\/[^?#]+)/))) return 'europeana:' + dec(m[1]);
+  if ((m = u.match(/europeana\.eu\/item(\/[^?#]+)/))) return 'europeana:' + dec(m[1]);
   return 'codex:' + fnv(u.replace(/[#?].*$/, '').replace(/\/$/, ''));
 }
 function normRisk(v){
@@ -760,9 +816,9 @@ async function sql(text, json){
   const out = r.stdout.trim(); if (!out) return [];
   return out.split(/\n(?=\[)/).map(x => JSON.parse(x)).flat();
 }
-async function getJSON(url){
+async function getJSON(url, headers){
   const f = `${TMP}/r_${Date.now()}_${Math.random().toString(36).slice(2)}.json`;
-  const r = await sh(`curl -sS -L --compressed --max-time 120 --retry 3 --retry-delay 8 -A ${shq(UA)} -o ${shq(f)} -w '%{http_code}' ${shq(url)}`, {timeout:400000});
+  const r = await sh(`curl -sS -L --compressed --max-time 120 --retry 3 --retry-delay 8 -A ${shq(UA)} ${Object.entries(headers || {}).map(([k, v]) => '-H ' + shq(k + ': ' + v)).join(' ')} -o ${shq(f)} -w '%{http_code}' ${shq(url)}`, {timeout:400000});
   const code = (r.stdout || '').trim();
   if (r.code !== 0) throw new Error('curl: ' + (r.stderr || '').trim().slice(0, 200));
   let txt = '';
@@ -776,7 +832,7 @@ async function saveSettings(){ await D.fs.writeFile(`${ROOT}/ayarlar.json`, JSON
 async function loadSettings(){
   let saved = {};
   try { saved = JSON.parse(await D.fs.readFile(`${ROOT}/ayarlar.json`, 'utf8')); } catch(e){}
-  SET = {gecikme_ms:saved.gecikme_ms || 1000, kaynaklar:mergeSources(saved.kaynaklar)};
+  SET = {gecikme_ms:saved.gecikme_ms || 1000, europeana_key:saved.europeana_key || '', nara_key:saved.nara_key || '', kaynaklar:mergeSources(saved.kaynaklar)};
   await saveSettings();
 }
 
@@ -1204,6 +1260,39 @@ async function nasaStep(src, cur){
   const nx = (items.length && st.p * 100 < hits && st.p < 100) ? {y:st.y, p:st.p + 1} : {y:st.y + 1, p:1};
   return {rows:items.map(nasaRow).filter(r => r.kaynak_id), next:JSON.stringify(nx), total:null, done:nx.y > yNow};
 }
+async function locStep(src, cur){
+  const pg = cur ? +cur : 1;
+  const j = await getJSON(`https://www.loc.gov/collections/national-screening-room/?fo=json&c=100&sp=${pg}`);
+  const items = (j.results || []).filter(x => x.title);
+  const more = j.pagination && j.pagination.next;
+  return {rows:items.map(locRow), next:more ? String(pg + 1) : null, total:(j.pagination && j.pagination.total) || null, done:!more || !items.length};
+}
+async function europeanaStep(src, cur){
+  const key = (SET.europeana_key || '').trim();
+  if (!key) throw new Error('Europeana API anahtarı yok. Kaynaklar sekmesinde anahtarı gir (ücretsiz: pro.europeana.eu/page/get-api).');
+  const url = 'https://api.europeana.eu/record/v2/search.json?wskey=' + encodeURIComponent(key) + '&query=*&qf=TYPE%3AVIDEO&reusability=open&profile=standard&rows=100&cursor=' + encodeURIComponent(cur || '*');
+  const j = await getJSON(url);
+  if (j.success === false) throw new Error(String(j.error || 'Europeana hatası').slice(0, 200));
+  const items = (j.items || []).filter(x => x.id);
+  return {rows:items.map(europeanaRow), next:j.nextCursor || null, total:cur ? null : (j.totalResults || null), done:!j.nextCursor || !items.length};
+}
+async function wellcomeStep(src, cur){
+  const url = cur || 'https://api.wellcomecollection.org/catalogue/v2/works?workType=g&pageSize=100&include=items,production,subjects,contributors,languages';
+  const j = await getJSON(url);
+  if (j.type === 'Error') throw new Error(String(j.description || j.label || 'Wellcome hatası').slice(0, 200));
+  const rows = (j.results || []).filter(x => x.id).map(wellcomeRow);
+  return {rows, next:j.nextPage || null, total:cur ? null : (j.totalResults || null), done:!j.nextPage || !rows.length};
+}
+async function naraStep(src, cur){
+  const key = (SET.nara_key || '').trim();
+  if (!key) throw new Error('NARA API anahtarı yok. Kaynaklar sekmesinde anahtarı gir (Catalog_API@nara.gov adresinden istenir).');
+  const pg = cur ? +cur : 1;
+  const j = await getJSON(`https://catalog.archives.gov/api/v2/records/search?typeOfMaterials=${encodeURIComponent('Moving Images')}&limit=100&page=${pg}`, {'x-api-key':key});
+  const body = j.body || j; const hits = ((body.hits || {}).hits) || [];
+  const tot = body.hits && body.hits.total && (body.hits.total.value != null ? body.hits.total.value : body.hits.total);
+  const done = !hits.length || pg * 100 >= (tot || 1e9);
+  return {rows:hits.map(naraRow).filter(r => r.kaynak_id), next:done ? null : String(pg + 1), total:cur ? null : (tot || null), done};
+}
 async function harvest(ids, fresh){
   if (RUN.on) return; RUN.on = true; RUN.stop = false;
   $('#bTopla').disabled = true; $('#bDur').disabled = false;
@@ -1222,7 +1311,7 @@ async function harvestOne(src, fresh){
   const [st] = await sql(`SELECT * FROM kaynak_durum WHERE anahtar=${sq(src.id)};`, true);
   if (st && st.durum === 'tamam' && !fresh){ log(`${src.ad}: zaten tamamlanmış. Yeni eklenenler için "Baştan güncelle".`); return; }
   let cur = (!fresh && st && st.imlec) ? st.imlec : null; let alinan = cur ? (st.alinan || 0) : 0; let total = st ? st.toplam : null;
-  const step = src.tur === 'ia' ? iaStep : src.tur === 'commons' ? commonsStep : nasaStep;
+  const step = {ia:iaStep, commons:commonsStep, nasa:nasaStep, loc:locStep, europeana:europeanaStep, wellcome:wellcomeStep, nara:naraStep}[src.tur] || nasaStep;
   log(`${src.ad}: ${cur ? 'kaldığı yerden devam' : 'başlıyor'}.`);
   let fails = 0;
   while (!RUN.stop){
@@ -1251,8 +1340,8 @@ async function renderSources(){
   const sts = await sql('SELECT * FROM kaynak_durum;', true); const by = Object.fromEntries(sts.map(s => [s.anahtar, s]));
   $('#tKaynak tbody').innerHTML = SET.kaynaklar.map(s => { const st = by[s.id] || {}; const pct = st.toplam ? Math.min(100, Math.round(100 * st.alinan / st.toplam)) : (st.durum === 'tamam' ? 100 : 0);
     return `<tr data-id="${esc(s.id)}"><td><input type="checkbox" data-acik="${esc(s.id)}" ${s.acik ? 'checked' : ''} aria-label="Seç"></td>
-    <td><b>${esc(s.ad)}</b></td><td style="font-size:12px;color:var(--mute);max-width:340px">${esc(s.tur === 'ia' ? s.q : s.tur === 'commons' ? (s.terimler || []).join(', ') : 'Tüm videolar, yıl yıl')}</td>
-    <td>${riskTag(s.risk || (s.tur === 'nasa' ? 'yesil' : ''))}${s.tur === 'commons' ? '<span style="font-size:12px;color:var(--mute)">dosyaya göre</span>' : ''}</td>
+    <td><b>${esc(s.ad)}</b></td><td style="font-size:12px;color:var(--mute);max-width:340px">${esc(s.tur === 'ia' ? s.q : s.tur === 'commons' ? (s.terimler || []).join(', ') : s.tur === 'loc' ? 'Tüm koleksiyon' : s.tur === 'europeana' ? 'TYPE:VIDEO, reusability=open (tüm diller)' : s.tur === 'wellcome' ? 'workType=g (videolar)' : s.tur === 'nara' ? 'Moving Images' : 'Tüm videolar, yıl yıl')}</td>
+    <td>${riskTag(s.risk || (s.tur === 'nasa' ? 'yesil' : ''))}${s.tur === 'commons' || s.tur === 'europeana' || s.tur === 'loc' || s.tur === 'wellcome' ? '<span style="font-size:12px;color:var(--mute)">dosyaya göre</span>' : ''}</td>
     <td class="durum" title="${esc(st.hata || '')}">${esc(DURUM_TXT[st.durum] || 'Başlamadı')}<div class="prog"><i style="width:${pct}%"></i></div></td>
     <td class="n alinan">${(st.alinan || 0).toLocaleString('tr-TR')}${st.toplam && st.durum !== 'tamam' ? ' / ' + st.toplam.toLocaleString('tr-TR') : ''}</td>
     <td><button data-fresh="${esc(s.id)}" title="Baştan tekrar çeker; yeni eklenenleri yakalar">Baştan güncelle</button></td></tr>`; }).join('');
@@ -1330,6 +1419,10 @@ function bind(){
   $('#grid').onkeydown = e => { if (e.key === 'Enter'){ const c = e.target.closest('.can'); if (c) showDetail(RESULTS[+c.dataset.i]); } };
   $('#bTopla').onclick = () => harvest(SET.kaynaklar.filter(s => s.acik).map(s => s.id), false);
   $('#bDur').onclick = () => { RUN.stop = true; $('#runInfo').textContent = 'Bu sayfa bitince duracak…'; };
+  $('#eKey').value = SET.europeana_key || '';
+  $('#eKeyKaydet').onclick = async () => { SET.europeana_key = $('#eKey').value.trim(); await saveSettings(); toast(SET.europeana_key ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };
+  $('#nKey').value = SET.nara_key || '';
+  $('#nKeyKaydet').onclick = async () => { SET.nara_key = $('#nKey').value.trim(); await saveSettings(); toast(SET.nara_key ? 'Anahtar kaydedildi' : 'Anahtar silindi'); };
   $('#tKaynak').onchange = async e => { const id = e.target.dataset.acik; if (!id) return; const s = SET.kaynaklar.find(x => x.id === id); s.acik = e.target.checked; await saveSettings(); };
   $('#tKaynak').onclick = e => { const id = e.target.dataset && e.target.dataset.fresh; if (id) harvest([id], true); };
   $('#fYeni').onsubmit = async e => { e.preventDefault(); const ad = $('#yAd').value.trim(), q = $('#ySorgu').value.trim(); if (!ad || !q) return; SET.kaynaklar.push({id:'ia-ozel-' + fnv(q), tur:'ia', ad, q, risk:$('#yRisk').value, acik:true}); await saveSettings(); await renderSources(); e.target.reset(); toast('Kaynak eklendi'); };

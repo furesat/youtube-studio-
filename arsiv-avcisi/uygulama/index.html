@@ -963,6 +963,30 @@ async function loadThumbs(list){
   const worker = async () => { while (q.length && gen === thumbGen){ const r = q.shift(); const d = await thumbData(r.uid, r.kucuk_resim).catch(() => null); if (gen !== thumbGen) return; const el = document.querySelector(`.still[data-uid="${CSS.escape(r.uid)}"]`); if (!el) continue; const star = el.querySelector('.star'); el.textContent = d ? '' : 'görsel yok'; if (d){ const img = new Image(); img.alt = ''; img.src = d; el.appendChild(img); } if (star) el.appendChild(star); if (SELECTED === r.uid && d){ const big = document.querySelector('#detail .big'); if (big){ big.innerHTML = ''; const im = new Image(); im.src = d; im.alt = ''; big.appendChild(im); } } } };
   await Promise.all([worker(), worker(), worker(), worker()]);
 }
+let PV_URL = null;
+async function previewClip(r){
+  const st = $('#pvDurum'), box = $('#detail .big');
+  try {
+    st.textContent = 'Adres çözülüyor…';
+    const med = await resolveMedia(r, true);
+    let a = parseTime($('#pBas').value); if (!isFinite(a)) a = 0;
+    let b = parseTime($('#pBit').value); if (!isFinite(b) || b <= a) b = a + 120; b = Math.min(b, a + 300);
+    await D.fs.mkdir(ROOT + '/onbellek/onizleme', {recursive:true});
+    const out = `${ROOT}/onbellek/onizleme/${slug(r.uid)}_${Math.round(a)}_${Math.round(b)}.mp4`;
+    let b64 = null; try { b64 = await D.fs.readFile(out, 'base64'); } catch(e){}
+    if (!b64){
+      st.textContent = 'Önizleme hazırlanıyor (birkaç saniye, sadece o bölüm iner)…';
+      const x = await sh(`ffmpeg -y -loglevel error -ss ${a} -t ${b - a} -i ${shq(med.url)} -vf "scale=-2:360" -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 64k -movflags +faststart ${shq(out)}`, {timeout:300000});
+      if (x.code !== 0) throw new Error('ffmpeg: ' + ((x.stderr || x.stdout || '').trim().slice(-250) || 'hata'));
+      b64 = await D.fs.readFile(out, 'base64');
+    }
+    const bin = atob(b64); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    if (PV_URL) URL.revokeObjectURL(PV_URL); PV_URL = URL.createObjectURL(new Blob([u8], {type:'video/mp4'}));
+    box.innerHTML = ''; const v = document.createElement('video'); v.src = PV_URL; v.controls = true; v.autoplay = true; v.style.cssText = 'width:100%;height:100%;background:#000';
+    v.onerror = () => { st.innerHTML = 'Uygulama içinde oynatılamadı. '; const bt = document.createElement('button'); bt.textContent = 'Sistem oynatıcıda aç'; bt.onclick = () => D.shell.openPath(out); st.appendChild(bt); };
+    box.appendChild(v); st.textContent = `Önizleme: ${fmtTime(a)} – ${fmtTime(b)} (360p). Başka bölüm için Başlangıç/Bitiş yaz, tekrar Önizle.`;
+  } catch(e){ st.textContent = 'Önizleme hatası: ' + e.message; log('Önizleme: ' + e.message, true); }
+}
 function showDetail(r){
   SELECTED = r.uid;
   document.querySelectorAll('.can').forEach(c => c.classList.toggle('sel', RESULTS[+c.dataset.i] && RESULTS[+c.dataset.i].uid === r.uid));
@@ -974,6 +998,7 @@ function showDetail(r){
     ${REASON.get(r.uid) ? `<div class="desc" style="border-left:3px solid var(--red);padding-left:8px"><b>Claude:</b> ${esc(REASON.get(r.uid))}</div>` : ''}${r.kullanilan ? `<div class="desc"><b>Dikkat:</b> bu klipten daha önce parça kesilmiş (proje: ${esc(r.kullanilan)}). Aynı sahneyi başka kanalda kullanma.</div>` : ''}
     ${r.aciklama ? `<div class="desc">${esc(r.aciklama)}</div>` : ''}
     <div class="row">${p ? `<a href="${esc(p)}" target="_blank" rel="noopener">Sayfayı aç</a>` : ''}${m ? `<a href="${esc(m)}" target="_blank" rel="noopener">Medya dosyası</a>` : ''}${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">Lisans</a>` : ''}</div>
+    <div class="row"><button id="pvGo">▶ Önizle</button></div><div class="pdurum" id="pvDurum">Başlangıç/Bitiş alanlarını doldurursan o bölümü gösterir; boşsa ilk 2 dakikayı.</div>
     <div class="row"><button class="main" id="dStar">${r.aday ? 'Adaylardan çıkar' : 'Aday listesine ekle'}</button></div>
     <div class="row" style="flex-direction:column"><label for="dNot" style="font-size:13px;color:var(--mute)">Aday notu (proje: ${esc(F.proje)})</label><textarea id="dNot" rows="3" placeholder="Hangi sahne, hangi saniye, neden…">${esc(r.aday_not || '')}</textarea></div>
     <div class="cut"><h3>Parça kes ve indir</h3>
@@ -982,7 +1007,7 @@ function showDetail(r){
       <div class="row"><button class="main" id="pGo">Kes ve indir</button><button id="pHam">Tüm filmi indir</button><button id="pAc">Proje klasörü</button></div>
       <div class="pdurum" id="pDurum"></div><div id="pListe"></div></div>`;
   const d = THUMBS.get(r.uid); if (d){ const im = new Image(); im.src = d; im.alt = ''; $('#detail .big').appendChild(im); }
-  $('#dStar').onclick = () => toggleAday(r);
+  $('#dStar').onclick = () => toggleAday(r); $('#pvGo').onclick = () => previewClip(r);
   $('#pGo').onclick = () => cutClip(r); $('#pHam').onclick = () => downloadRaw(r, true); $('#pAc').onclick = () => D.shell.openPath(`${ROOT}/projeler/${slug(F.proje)}`).catch(e => toast('Klasör henüz yok; önce bir parça indir')); listCuts(r);
   $('#dNot').onchange = async e => { const v = e.target.value; r.aday_not = v; if (!r.aday) await toggleAday(r, true); await sql(`UPDATE adaylar SET not_=${sq(v)} WHERE proje=${sq(F.proje)} AND uid=${sq(r.uid)};`); toast('Not kaydedildi'); };
 }
@@ -1010,8 +1035,16 @@ function pickIaFile(files){
   c.sort((a, b) => (a.source === 'original') - (b.source === 'original') || rank(a) - rank(b) || (+b.size || 0) - (+a.size || 0));
   return c.find(f => (+f.size || 0) <= MAX) || c[0] || null;
 }
-async function resolveMedia(r){
-  const direct = safeUrl(r.medya_url);
+async function resolveMedia(r, preview){
+  const direct0 = safeUrl(r.medya_url);
+  if (/images-assets\.nasa\.gov\/.+collection\.json/i.test(direct0)){
+    const list = (await getJSON(direct0)).filter(u => /\.mp4$/i.test(u)).map(u => u.replace(/^http:/, 'https:'));
+    const pref = preview ? ['~mobile', '~medium', '~small', '~large', '~orig'] : ['~orig', '~large', '~medium', '~mobile', '~small'];
+    let u = null; for (const k of pref){ u = list.find(x => x.includes(k)); if (u) break; }
+    u = u || list[0]; if (!u) throw new Error('NASA kaydında mp4 dosyası yok.');
+    return {url:u, name:decodeURIComponent(u.split('/').pop()), size:0};
+  }
+  const direct = direct0;
   if (direct && VID_EXT.test(direct.split('?')[0])) return {url:direct, name:decodeURIComponent(direct.split('?')[0].split('/').pop()), size:0};
   const m = String(r.sayfa_url || '').match(/archive\.org\/details\/([^/?#]+)/);
   const id = r.kaynak === 'Internet Archive' ? (r.kaynak_id || (m && m[1])) : (m && m[1]);
